@@ -188,14 +188,14 @@ namespace BlurryMemory
             shownGrip = Mathf.Lerp(shownGrip, grip, 1f - Mathf.Exp(-18f * dt));
             float pitch = root.parent != null ? Mathf.DeltaAngle(0f, root.parent.localEulerAngles.x) : 0f;
             bool free = !holding && gesture < 0f && DuskVillager.Own != null;
-            Retired = Mathf.MoveTowards(Retired, free ? Mathf.InverseLerp(20f, 32f, pitch) : 0f, dt * 6f);
+            Retired = Mathf.MoveTowards(Retired, free ? Mathf.InverseLerp(62f, 70f, pitch) : 0f, dt * 6f);
             bool on = Retired < 0.98f;
             if (on != drawnOn)
             {
                 drawnOn = on;
                 foreach (var r in drawn) if (r != null) r.enabled = on;
             }
-            root.localPosition = shownPosition + Vector3.down * (0.34f * Retired);
+            root.localPosition = shownPosition + Vector3.down * (0.12f * Retired);
             root.localRotation = shownRotation;
             Pose(shownGrip);
         }
