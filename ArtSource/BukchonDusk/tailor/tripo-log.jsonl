@@ -1,0 +1,4 @@
+{"prop": "TailorFront", "verts": 63967, "faces": 128266, "bounds": [0.5369296073913574, 1.0156006813049316, 0.805999219417572], "seconds": 30.6, "resolution": 192, "model": "TripoSR local CPU"}
+{"prop": "TailorMirror", "verts": 97442, "faces": 195024, "bounds": [0.7377302646636963, 0.9705903828144073, 0.9636243581771851], "seconds": 26.7, "resolution": 192, "model": "TripoSR local CPU"}
+{"prop": "TailorBoltShelf", "verts": 71112, "faces": 142220, "bounds": [0.8475229144096375, 0.9485393762588501, 1.0010994672775269], "seconds": 30.6, "resolution": 192, "model": "TripoSR local CPU"}
+{"prop": "TailorCuttingTable", "verts": 30918, "faces": 61836, "bounds": [0.36799514293670654, 1.0280229449272156, 0.8067308664321899], "seconds": 27.8, "resolution": 192, "model": "TripoSR local CPU"}

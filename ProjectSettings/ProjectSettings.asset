@@ -824,8 +824,8 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 0
   scriptingDefineSymbols:
-    Server: 
-    Standalone: SENTIS_ANALYTICS_ENABLED
+    Server: ENABLE_RUNTIME_PIPELINE_DEV
+    Standalone: SENTIS_ANALYTICS_ENABLED;ENABLE_RUNTIME_PIPELINE_DEV
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:

@@ -163,10 +163,26 @@ namespace BlurryMemory
 
         DuskTramRide ride;
 
+        /// <summary>
+        /// 2026-12-15 가연: 전차를 뺀다(나중에 다시 넣자고 하면 true 로 바꾼다. 씬과 모형은 그대로 두었다).
+        /// false 면 차와 선로·침목을 그리지 않고, 타기(DuskTramRide)도 붙지 않는다.
+        /// </summary>
+        public static bool InService = false;
+
         void Awake()
         {
             // boarding, the solid body and the stops belong to the car and come with it
             if (!Application.isPlaying) return;
+            if (!InService)
+            {
+                foreach (string part in new[] { "TramRails", "TramSleepers" })
+                {
+                    var found = GameObject.Find(part);
+                    if (found != null) found.SetActive(false);
+                }
+                gameObject.SetActive(false);
+                return;
+            }
             ride = GetComponent<DuskTramRide>();
             if (ride == null) ride = gameObject.AddComponent<DuskTramRide>();
         }

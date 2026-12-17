@@ -852,8 +852,56 @@ def arc_pt(phi_deg, radius):
     return (CEN[0] + radius * cos(radians(phi_deg)), CEN[1] + radius * sin(radians(phi_deg)))
 
 
+TRACK_SHIFT = 0.6      # metres the south-east straight lies east of P1's line (see track_path)
+TRAM_RUN = 31.24       # metres the car runs, ending at TRAM_WEST_END
+TRAM_WEST_END = (-29.59, 11.86)
+
+
 def track_path():
-    """Tram centre line: straight run from the south-east, a 12 m radius left bend, then west."""
+    """Tram centre line: straight run from the south-east, one 12 m radius left bend, then west.
+
+    The straight run lies TRACK_SHIFT east of the line through P1, so the whole car (1.88 m wide, 5.31 m long,
+    overhang on the bend included) passes the north-east corner of the board range - wall, plinth and eave - with
+    room to spare. The westward run is where it always was: the bend moved along it, and the line still ends at
+    the same place. (The earlier "approach lead" bent the rails west through that corner; legacy_track_path keeps
+    it only so the random stream of everything built after the sleepers stays the same.)"""
+    d0 = (cos(TH0), sin(TH0))
+    th1 = TH0 + radians(TURN)
+    d1 = (cos(th1), sin(th1))
+    k = -TRACK_SHIFT / sin(radians(TURN))                 # the bend's centre slides this far along the west run
+    cen = (CEN[0] + k * d1[0], CEN[1] + k * d1[1])
+    start = (cen[0] + RAD * sin(TH0), cen[1] - RAD * cos(TH0))
+    pts = [(start[0] - d0[0] * s, start[1] - d0[1] * s) for s in range(29, 0, -1)]
+    for i in range(0, TURN * 2 + 1):
+        th = TH0 + radians(i * 0.5)
+        pts.append((cen[0] + RAD * sin(th), cen[1] - RAD * cos(th)))
+    last = pts[-1]
+    pts += [(last[0] + d1[0] * s, last[1] + d1[1] * s) for s in range(1, 47)]
+    pts.append((last[0] + d1[0] * (46 - k), last[1] + d1[1] * (46 - k)))      # the old end of the rails
+    return pts
+
+
+def tram_run(path):
+    """The part of the centre line the car runs on: TRAM_RUN metres ending at TRAM_WEST_END, a point every 25 cm."""
+    acc = [0.0]
+    for a, b in zip(path, path[1:]):
+        acc.append(acc[-1] + math.dist(a, b))
+    best = min(range(len(path) - 1), key=lambda i: math.dist(path[i], TRAM_WEST_END) + math.dist(path[i + 1], TRAM_WEST_END))
+    a, b = path[best], path[best + 1]
+    f = ((TRAM_WEST_END[0] - a[0]) * (b[0] - a[0]) + (TRAM_WEST_END[1] - a[1]) * (b[1] - a[1])) / math.dist(a, b) ** 2
+    end = acc[best] + min(1.0, max(0.0, f)) * math.dist(a, b)
+
+    def at(d):
+        i = max(0, min(len(path) - 2, next((j for j in range(len(acc) - 1) if acc[j + 1] >= d), len(path) - 2)))
+        u = (d - acc[i]) / (acc[i + 1] - acc[i])
+        return (path[i][0] + (path[i + 1][0] - path[i][0]) * u, path[i][1] + (path[i + 1][1] - path[i][1]) * u)
+
+    n = int(round(TRAM_RUN / 0.25))
+    return [at(end - TRAM_RUN + TRAM_RUN * i / n) for i in range(n + 1)]
+
+
+def legacy_track_path():
+    """The centre line as it was first laid, bent toward the gate opening."""
     d0 = (cos(TH0), sin(TH0))
     pts = [(P1[0] - d0[0] * s, P1[1] - d0[1] * s) for s in range(29, 0, -1)]
     for k in range(0, TURN * 2 + 1):
@@ -888,8 +936,18 @@ def place_building(dst, col, mb, c, rz, L, D, h, plinth=0.45, out=0.25):
     box(col, (c[0], c[1], plinth / 2), (L + 2 * out, D + 2 * out, plinth), "Collision", rz=rz)
 
 
-def fit_open_hanok(structure, colliders, length, depth, front_bays, shop_wall=None):
-    """Open the existing front bay and replace the collision box with walls and a walking floor."""
+def open_wall(mb, lo, hi):
+    """Take out of a mesh every face that lies wholly inside a box: the wall a separately made front replaces."""
+    keep = [i for i, f in enumerate(mb.f)
+            if not all(all(lo[k] <= mb.v[j][k] <= hi[k] for k in range(3)) for j in f)]
+    removed = len(mb.f) - len(keep)
+    mb.f, mb.fm, mb.fs, mb.uv = ([seq[i] for i in keep] for seq in (mb.f, mb.fm, mb.fs, mb.uv))
+    return removed
+
+
+def fit_open_hanok(structure, colliders, length, depth, front_bays, shop_wall=None, furnished=False):
+    """Open the existing front bay and replace the collision box with walls and a walking floor.
+    furnished: the counters come from another file (tailor/build_tailor_set.py); only their solid boxes are made here."""
     half_x, half_y = length / 2, depth / 2
     door_bay = front_bays.index("door")
     bay = length / len(front_bays)
@@ -930,10 +988,13 @@ def fit_open_hanok(structure, colliders, length, depth, front_bays, shop_wall=No
     for x,y,across in shelves:
         sx, sy = (2.8,.68) if across else (.68,2.30 if shop_wall is not None else 2.8)
         surface = 1.23
-        solid((x,y,surface-.065),(sx,sy,.13),"Timber")
-        for dx in (-sx/2+.12,sx/2-.12):
-            for dy in (-sy/2+.12,sy/2-.12):
-                solid((x+dx,y+dy,(surface+floor-.13)/2),(.11,.11,surface-floor-.13),"TimberDark")
+        if furnished:
+            solid((x,y,(surface+floor)/2),(sx,sy,surface-floor))
+        else:
+            solid((x,y,surface-.065),(sx,sy,.13),"Timber")
+            for dx in (-sx/2+.12,sx/2-.12):
+                for dy in (-sy/2+.12,sy/2-.12):
+                    solid((x+dx,y+dy,(surface+floor-.13)/2),(.11,.11,surface-floor-.13),"TimberDark")
         for offset in (-.85,0,.85):
             pickup.append((x+offset if across else x,y if across else y+offset,surface))
     return (doorway_x,-half_y,floor), (doorway_x, -half_y+1.6, floor), pickup
@@ -1033,19 +1094,27 @@ def build():
 
     # --- tram track: two continuous rails at a constant gauge, sleepers mostly buried
     path = track_path()
+    objs["__track"] = path
     tr = MB()
     rp = [(-0.0325, -0.06), (0.0325, -0.06), (0.0325, 0.045), (0.024, 0.055), (-0.024, 0.055), (-0.0325, 0.045)]
     for sd in (-1, 1):
         sweep(tr, path, [(a + sd * GAUGE / 2, z) for a, z in rp], "Rail", smooth=False)
-    sl = MB()
-    acc = 0.0
-    for i in range(0, len(path) - 1):
-        a, b = path[i], path[i + 1]
-        acc += math.dist(a, b)
-        if acc >= 0.75:
-            acc = 0.0
-            box(sl, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -0.032), (1.9, 0.2, 0.05), "TimberDark",
-                rz=atan2(b[1] - a[1], b[0] - a[0]) + pi / 2, jit=0.006)
+    def sleepers(line):
+        made = MB()
+        acc = 0.0
+        for i in range(0, len(line) - 1):
+            a, b = line[i], line[i + 1]
+            acc += math.dist(a, b)
+            if acc >= 0.75:
+                acc = 0.0
+                box(made, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -0.032), (1.9, 0.2, 0.05), "TimberDark",
+                    rz=atan2(b[1] - a[1], b[0] - a[0]) + pi / 2, jit=0.006)
+        return made
+
+    sleepers(legacy_track_path())       # only to leave the random stream where every later building expects it
+    after_sleepers = R.getstate()
+    sl = sleepers(path)
+    R.setstate(after_sleepers)
     objs["TramRails"] = tr
     objs["TramSleepers"] = sl
 
@@ -1070,8 +1139,14 @@ def build():
         centre = (fc[0] + r[0] * HD / 2, fc[1] + r[1] * HD / 2, 0)
         h, room_collision = MB(), MB()
         random_state = R.getstate()
-        door, inside, pickup = fit_open_hanok(hb, room_collision, L, HD, front, shop_wall)
+        tailor = number == 2        # its front wall and furniture are tailor/build_tailor_set.py's (BukchonTailorSet.fbx)
+        door, inside, pickup = fit_open_hanok(hb, room_collision, L, HD, front, shop_wall, furnished=tailor)
         R.setstate(random_state)
+        if tailor:
+            # Bays 1-3 of the front, between the sill and the top beam, from the post at bay 1 to the corner post:
+            # the shop front stands there instead. The beams, both posts, the steps and the walls' collision stay.
+            opened = open_wall(hb, (-L/2 + L/4 + .099, -HD/2 - .15, .505), (L/2 - .099, -HD/2 + .22, 2.835))
+            print(f"TAILOR_FRONT_OPENED faces={opened}")
         h.merge(hb, rz, centre)
         col.merge(room_collision, rz, centre)
         objs[name] = h
@@ -1084,12 +1159,18 @@ def build():
         if number in (1,2):
             bench_x = 2.25 if number==1 else -2.25
             bench_y = -.94 if number==1 else -1.20
-            fixture=MB()
-            box(fixture,(bench_x,bench_y,1.075),(1.28,.71,.15),"Timber")
-            box(fixture,(bench_x,bench_y,.760),(1.165,.59,.62),"TimberDark")
-            h.merge(fixture,rz,centre)
             bench_col=MB()
-            box(bench_col,(bench_x,bench_y,.79),(1.27,.7,.69),"Collision")
+            if tailor:
+                # the cutting table, the fitting mirror and the tall bolt shelf of tailor/build_tailor_set.py
+                box(bench_col,(-1.60,-1.20,.80),(2.00,.85,.70),"Collision")
+                box(bench_col,(-3.84,-2.05,1.45),(.55,1.60,2.00),"Collision")
+                box(bench_col,(3.93,-2.00,1.50),(.42,1.70,2.10),"Collision")
+            else:
+                fixture=MB()
+                box(fixture,(bench_x,bench_y,1.075),(1.28,.71,.15),"Timber")
+                box(fixture,(bench_x,bench_y,.760),(1.165,.59,.62),"TimberDark")
+                h.merge(fixture,rz,centre)
+                box(bench_col,(bench_x,bench_y,.79),(1.27,.7,.69),"Collision")
             col.merge(bench_col,rz,centre)
             room_anchors[f"ShopProp_{number:02}"] = world((bench_x,bench_y,1.15))
             room_anchors[f"ShopSign_{number:02}"] = world((door[0],-HD/2-.16,2.83))
@@ -1112,7 +1193,9 @@ def build():
     add_hanok("Hanok_2", arc_pt(46, RAD + 4.5), (cos(radians(46)), sin(radians(46))), 8.5,
               ["win:4", "win:1", "door", "win:1"], "win:4:dark", "win:1")
     add_hanok("Hanok_3", (4.0, 22.75), (1.0, 0.0), 8.5, ["win:2", "door", "win:4", "win:2"], "win:2:dark", "win:4")
-    add_hanok("Hanok_4", (end[0] + d1[0] * 8.5 + nrm[0] * 5.2, end[1] + d1[1] * 8.5 + nrm[1] * 5.2), nrm, 9.0,
+    # 2026-12-15: the east house used to front the tram street; it now faces the yard, so its door is seen from the mats,
+    # and a back lane runs behind it from the yard's south-east corner to the street (a loop instead of a dead end).
+    add_hanok("Hanok_4", (-9.0, 20.4), (-1.0, 0.0), 9.0,
               ["win:3", "win:0", "door", "win:3"], "win:3", "win:3:dark")
 
     # --- distant brick house with lit arched windows, low forecourt wall with gate piers
@@ -1170,12 +1253,13 @@ def build():
 
     # --- boundary and infill walls; the detailed face is on the right of each direction
     walls = MB()
+    bounds = MB()
     h1, h2, h3, h4 = ends["Hanok_1"], ends["Hanok_2"], ends["Hanok_3"], ends["Hanok_4"]
     wy = lambda x: end[1] + (x - end[0]) * d1[1] / d1[0]        # track height (y) on the westward run
     segs = [
         ((-4.5, 3.85), (-8.0, 6.3), 1.75), ((-8.0, 6.3), (-34.0, wy(-34.0) - 4.0), 1.75),    # compound wall
-        ((-34.0, wy(-34.0) + 5.2), h4[0], 1.75),                                              # north-west
-        (h4[3], (-10.5, 27.5), 1.75),                                                         # plaza west side
+        ((-34.0, wy(-34.0) + 5.2), (-18.0, wy(-18.0) + 5.2), 1.75),                           # north-west, up to the back lane's mouth
+        ((-18.0, wy(-18.0) + 5.2), (-18.0, 27.5), 1.75), ((-18.0, 27.5), (-10.5, 27.5), 1.75), # outer wall of the back lane
         ((-10.5, 27.5), (-5.2, 27.5), 1.0), ((-2.8, 27.5), (h3[0][0], h3[0][1] + 0.4), 1.0),  # forecourt
         (h3[1], ((h2[0][0] + h2[2][0]) / 2, (h2[0][1] + h2[2][1]) / 2), 1.75),                # hanok 3 to hanok 2
         (h1[1], (h1[1][0] - d0[0] * 24, h1[1][1] - d0[1] * 24), 1.75),                        # east side, south-east run
@@ -1193,9 +1277,11 @@ def build():
     for p0, p1 in (((-10.5, 27.5), (bc[0] - 6.0, bc[1] - 4.0)), (h3[0], (bc[0] + 6.0, bc[1] - 4.0)),
                    ((-33.0, 6.0), (-33.0, 20.0)), (h2[1], h1[0]),
                    ((s_end[0] - e0[0] * 5.0, s_end[1] - e0[1] * 5.0), (s_end[0] + e0[0] * 5.0, s_end[1] + e0[1] * 5.0))):
+        # the unseen edges of the play area are their own collider, so COL_World holds only what stands in the street
         ln = math.dist(p0, p1)
-        box(col, ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 2.0), (ln, 0.3, 4.0), "Collision",
+        box(bounds, ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 2.0), (ln, 0.3, 4.0), "Collision",
             rz=atan2(p1[1] - p0[1], p1[0] - p0[0]))
+    objs["COL_PlayBounds"] = bounds
 
     # --- poles, service wires and the trolley wire over the track
     pw = MB()
@@ -1233,7 +1319,7 @@ def build():
 
     # --- old trees and far hills for the skyline
     tm = MB()
-    for tx, ty, th, broad in ((7.5, 31.0, 12.0, False), (-8.0, 22.5, 9.0, True), (11.5, 18.0, 10.5, False),
+    for tx, ty, th, broad in ((7.5, 31.0, 12.0, False), (-7.2, 24.7, 9.0, True), (11.5, 18.0, 10.5, False),
                               (-13.5, 33.0, 10.0, False), (17.5, 8.5, 9.5, False), (-8.0, 1.0, 8.0, True),
                               (-15.0, 2.5, 9.5, False), (-24.0, 22.5, 8.5, True)):
         old_tree(tm, tx, ty, th, broad)
@@ -1254,6 +1340,7 @@ def build():
     objs["FarHills"] = hl
     objs["COL_World"] = col
 
+    track_line = objs.pop("__track")
     for name, mb in objs.items():
         ob = mb.to_object(name, coll)
         if name.startswith("COL_"):     # collision proxy: exported, never rendered
@@ -1344,6 +1431,9 @@ def build():
         json.dump({"hdrSunU": sun_u if sun_u is not None else -1.0,
                    "blenderToUnity": "(x, y, z) -> (-x, z, -y)",
                    "gauge": GAUGE, "trackRadius": RAD, "alleyWidth": 3.35, "previewPitchUp": 3.8, "triangles": tris,
+                   "trackShift": TRACK_SHIFT, "tramRunMetres": TRAM_RUN,
+                   "track": [[round(x, 4), round(y, 4)] for x, y in track_line],
+                   "tramRun": [[round(x, 4), round(y, 4)] for x, y in tram_run(track_line)],
                    "anchors": {k: [round(c, 3) for c in v] for k, v in empties.items()}}, fh, indent=2)
     print("BUKCHON_DUSK_OK objects=%d triangles=%d fbx=%s blend=%s" % (len(coll.objects), tris, FBX, BLEND))
 

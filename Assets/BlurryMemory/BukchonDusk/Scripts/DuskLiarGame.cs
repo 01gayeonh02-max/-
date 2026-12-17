@@ -9,8 +9,9 @@ namespace BlurryMemory
 {
     /// <summary>Briefing (added last so the older numbers keep their meaning) comes between Starting and Collect:
     /// everyone has their scroll and the collecting clock has not started.</summary>
-    public enum DuskPhase : byte { Waiting, Starting, Collect, Return, Reveal, Speech, FreeTalk, Vote, Result, Briefing }
-    public enum DuskAct : byte { Ready, Pick, Drop, Submit, Skip, Vote, Rematch, Stow }
+    /// Guess(끝에 추가)는 Vote와 Result 사이: 라이어가 지목되었을 때만, 라이어가 시민의 지령을 맞혀 볼 마지막 기회.
+    public enum DuskPhase : byte { Waiting, Starting, Collect, Return, Reveal, Speech, FreeTalk, Vote, Result, Briefing, Guess }
+    public enum DuskAct : byte { Ready, Pick, Drop, Submit, Skip, Vote, Rematch, Stow, Guess, Emote }
 
     /// <summary>Words of the round. There is no single right object: several props fit every directive.</summary>
     public static class DuskLiarContent
@@ -22,40 +23,64 @@ namespace BlurryMemory
 
         public static readonly string[] Categories =
         {
-            "공부할 때 쓰는 것",
-            "먼 길 떠날 때 챙길 것",
-            "밤을 지새울 때 곁에 두는 것",
-            "장에 갈 때 들고 가는 것",
-            "손님을 맞을 때 내놓는 것",
-            "더운 여름날 찾게 되는 것"
+            "과거 시험 전날 밤",
+            "새벽에 몰래 집을 떠나던 날",
+            "장터에서 값을 흥정하던 때",
+            "귀한 손님이 오시는 날",
+            "한여름 대청마루의 낮잠",
+            "서당에서 혼나던 날",
+            "혼례 날 아침",
+            "비 오는 밤, 손님 없는 주막",
+            "빚을 갚으러 가던 길",
+            "아버지의 유품을 정리하던 날",
+            "나룻배를 기다리던 강가",
+            "글 모르는 어머니께 편지를 읽어 드리던 밤"
         };
 
         // Two per directive (index = directive * 2 + variant). Only the liar ever receives one.
         public static readonly string[] Memories =
         {
-            "밤늦도록 꺼지지 않던 불빛. 누군가 고개를 숙이고 오래 앉아 있었다.",
-            "종이 스치는 소리만 또렷하다. 무엇을 하던 자리였는지는 흐릿하다.",
-            "새벽 안개, 대문 앞에 놓여 있던 무언가. 누군가 뒤돌아보지 않았다.",
-            "발이 몹시 아팠다. 어디로 가던 길이었는지는 떠오르지 않는다.",
-            "창밖이 밝아 올 때까지 손에서 놓지 못한 것이 있었다.",
-            "기름 타는 냄새와 식어 버린 그릇. 누구를 기다렸던가.",
-            "사람들 목소리가 시끄러웠다. 손에 쥔 것이 묵직했다.",
-            "값을 두고 누군가와 한참 실랑이를 했던 것 같다.",
-            "대청 아래 낯선 신발이 놓여 있었다. 어머니가 서둘러 무언가를 꺼냈다.",
+            "먹 가는 소리가 밤새 그치지 않았다. 누군가 고개를 숙이고 오래 앉아 있었다.",
+            "종이 위로 불빛 그림자가 흔들렸다. 눈이 몹시 아팠다.",
+            "문을 소리 없이 닫았다. 등이 무거웠다.",
+            "아직 어두운 길. 발끝이 젖어 있었고, 뒤를 돌아보지 않았다.",
+            "손가락이 바쁘게 움직였다. 누가 큰 소리를 질렀다.",
+            "쇳소리와 사람 냄새. 손에 쥔 것이 묵직했다.",
             "가장 좋은 것을 꺼내 닦던 손. 누가 오기로 한 날이었을까.",
+            "대문 밖에서 헛기침 소리가 들렸다. 온 집안이 숨을 죽였다.",
             "매미 소리, 마루에 닿던 서늘한 감촉.",
-            "땀이 식던 그늘. 손에 무언가 들려 있었다."
+            "땀이 식던 그늘. 손에 무언가 들려 있었다.",
+            "회초리 소리. 손바닥이 얼얼했다.",
+            "글 읽는 소리가 갑자기 멈췄다. 모두가 나를 보았다.",
+            "온 집안이 분주했다. 누군가 울고 있었다.",
+            "새 옷 냄새. 마당에 깔린 멍석.",
+            "빗소리. 기름 타는 냄새와 식어 버린 그릇.",
+            "젖은 신발 한 켤레가 문가에 놓여 있었다. 아무도 오지 않았다.",
+            "셈을 몇 번이나 다시 했다. 맞지 않았다.",
+            "무거운 것을 품에 안고 고개를 숙인 채 걸었다.",
+            "먼지 냄새. 오래 닫혀 있던 함.",
+            "손때 묻은 것을 차마 버리지 못했다.",
+            "물소리. 발이 몹시 아팠다.",
+            "강바람에 무언가 날아갈 뻔했다. 배는 오지 않았다.",
+            "누군가 내 입만 바라보았다.",
+            "불빛 아래 글자가 흐려졌다. 목이 메었다."
         };
 
         // The same directives as they are written on the scroll (index = directive).
         public static readonly string[] ScrollDirectives =
         {
-            "글공부에 쓰는 물건 하나를\n생각하여 찾아오시오.",
-            "먼 길 떠날 적에 챙길 물건 하나를\n생각하여 찾아오시오.",
-            "긴 밤을 지새울 적에 곁에 둘\n물건 하나를 생각하여 찾아오시오.",
-            "장에 갈 적에 들고 나설 물건 하나를\n생각하여 찾아오시오.",
-            "귀한 손님을 맞을 적에 내놓을\n물건 하나를 생각하여 찾아오시오.",
-            "무더운 여름날에 찾게 되는\n물건 하나를 생각하여 찾아오시오."
+            "과거 시험 전날 밤에 곁에 두었을\n물건 하나를 생각하여 찾아오시오.",
+            "새벽에 몰래 집을 떠나던 날 챙겼을\n물건 하나를 생각하여 찾아오시오.",
+            "장터에서 값을 흥정하던 때 손에 있던\n물건 하나를 생각하여 찾아오시오.",
+            "귀한 손님이 오시는 날 내놓았을\n물건 하나를 생각하여 찾아오시오.",
+            "한여름 대청마루에서 낮잠 들 적에\n곁에 있던 물건 하나를 찾아오시오.",
+            "서당에서 혼나던 날 손에 있었을\n물건 하나를 생각하여 찾아오시오.",
+            "혼례 날 아침에 집 안에 있었을\n물건 하나를 생각하여 찾아오시오.",
+            "비 오는 밤 손님 없는 주막에 있었을\n물건 하나를 생각하여 찾아오시오.",
+            "빚을 갚으러 가던 길에 지녔을\n물건 하나를 생각하여 찾아오시오.",
+            "아버지의 유품을 정리하던 날 나온\n물건 하나를 생각하여 찾아오시오.",
+            "나룻배를 기다리던 강가에서 지녔을\n물건 하나를 생각하여 찾아오시오.",
+            "글 모르는 어머니께 편지를 읽어 드리던\n밤에 곁에 있던 물건 하나를 찾아오시오."
         };
 
         public const string ScrollTitle = "은밀히 전하는 글";
@@ -77,12 +102,18 @@ namespace BlurryMemory
         /// <summary>Kinds a citizen could reasonably bring for each directive (index = Categories). Not a rule of the game: only a guarantee that every directive has many candidates on the shelves.</summary>
         public static readonly int[][] DirectiveKinds =
         {
-            new[] { 0, 1, 2, 3, 4 },        // 공부: 붓 벼루 서책 주판 등잔
-            new[] { 5, 6, 7, 8, 9 },        // 먼 길: 짚신 보따리 표주박 갓 엽전
-            new[] { 4, 2, 0, 1 },           // 긴 밤: 등잔 서책 붓 벼루
-            new[] { 6, 9, 3, 5, 8 },        // 장: 보따리 엽전 주판 짚신 갓
-            new[] { 10, 11, 7, 4 },         // 손님: 놋그릇 부채 표주박 등잔
-            new[] { 11, 7, 5, 8, 10 }       // 여름: 부채 표주박 짚신 갓 놋그릇
+            new[] { 0, 1, 2, 4 },           // 과거 전날 밤: 붓 벼루 서책 등잔
+            new[] { 5, 6, 7, 9 },           // 새벽 가출: 짚신 보따리 표주박 엽전
+            new[] { 3, 9, 6, 10 },          // 장터 흥정: 주판 엽전 보따리 놋그릇
+            new[] { 10, 11, 8, 4 },         // 귀한 손님: 놋그릇 부채 갓 등잔
+            new[] { 11, 7, 5 },             // 여름 낮잠: 부채 표주박 짚신
+            new[] { 0, 2, 1, 3 },           // 서당: 붓 서책 벼루 주판
+            new[] { 8, 10, 11, 6 },         // 혼례: 갓 놋그릇 부채 보따리
+            new[] { 4, 7, 10, 5 },          // 주막: 등잔 표주박 놋그릇 짚신
+            new[] { 9, 3, 6, 8 },           // 빚: 엽전 주판 보따리 갓
+            new[] { 8, 0, 2, 1, 4 },        // 유품: 갓 붓 서책 벼루 등잔
+            new[] { 5, 7, 6, 8 },           // 강가: 짚신 표주박 보따리 갓
+            new[] { 0, 2, 4, 11 }           // 편지 읽어 드리던 밤: 붓 서책 등잔 부채
         };
         /// <summary>Theme (0..2) of a house number, or -1 for an ordinary room.</summary>
         public static int ShopOfHouse(int houseNumber) => Array.IndexOf(ShopHouseNumbers, houseNumber);
@@ -110,6 +141,9 @@ namespace BlurryMemory
         public const float PickRange = 2.4f, SubmitRange = 1.3f;
         const string MsgState = "Dusk.State", MsgRole = "Dusk.Role", MsgAct = "Dusk.Act";
         internal const string MsgVoiceUp = "Dusk.VoiceUp", MsgVoiceDown = "Dusk.VoiceDown";
+        const string MsgEmote = "Dusk.Emote";
+        const string MsgChatUp = "Dusk.ChatUp", MsgChat = "Dusk.Chat";      // 글 채팅: 자리 → 호스트, 호스트 → 다섯 자리
+        internal const string MsgToyUp = "Dusk.ToyUp", MsgToy = "Dusk.Toy"; // 놀잇감: 자리 → 호스트, 호스트 → 다섯 자리
 
         public static DuskLiarGame Current { get; private set; }
 
@@ -134,14 +168,19 @@ namespace BlurryMemory
         public const float FirstRingRadius = 1.25f;
 
         [Header("Round lengths (seconds)")]
+        // 2026-12-07 값 조정: 수집 180→120, 발언 30→15, 자유 토의 180→90, 투표 30→20, 종류당 3→2개(24개).
+        // 지금 씬에는 이 컴포넌트가 직렬화되어 있지 않아(BukchonDuskArrival.Awake가 붙인다) 아래 기본값이 그대로 쓰인다.
+        // 씬에 직접 붙여 저장하면 그때부터는 씬의 값이 이긴다.
         public float startSeconds = 5f;
-        public float collectSeconds = 180f;
+        public float collectSeconds = 120f;
         public float returnSeconds = 20f;
         public float revealSeconds = 8f;
-        public float speechSeconds = 30f;
-        public float freeTalkSeconds = 180f;
-        public float voteSeconds = 30f;
-        [Range(1, 4)] public int copiesPerItem = 3;
+        public float speechSeconds = 15f;
+        public float freeTalkSeconds = 90f;
+        public float voteSeconds = 20f;
+        [Tooltip("라이어가 지목된 뒤 지령을 맞혀 볼 시간(초). 넘기면 틀린 것으로 친다.")]
+        public float guessSeconds = 20f;
+        [Range(1, 4)] public int copiesPerItem = 2;
 
         public struct SeatInfo
         {
@@ -170,6 +209,12 @@ namespace BlurryMemory
         public byte ResultAccusedSeat { get; private set; } = None;
         public bool ResultCitizensWin { get; private set; }
         public int ResultCategory { get; private set; } = -1;
+        /// <summary>결과에서만: 지목된 라이어가 고른 지령(Categories 번호). 고르지 못했거나 그 단계가 없었으면 -1.</summary>
+        public int ResultGuess { get; private set; } = -1;
+        /// <summary>결과에서만: 라이어가 지목되어 지령 맞히기까지 갔는가.</summary>
+        public bool ResultLiarCaught => ResultLiarSeat != None && ResultAccusedSeat == ResultLiarSeat;
+        /// <summary>결과에서만: 지목된 라이어가 지령을 맞혔는가(맞히면 라이어 승).</summary>
+        public bool ResultGuessRight => ResultLiarCaught && ResultGuess >= 0 && ResultGuess == ResultCategory;
         public readonly SeatInfo[] SeatTable = new SeatInfo[SeatCount];
         public ItemInfo[] Items { get; private set; } = Array.Empty<ItemInfo>();
         public int StateVersion { get; private set; }
@@ -200,6 +245,10 @@ namespace BlurryMemory
 
         public event Action StateChanged;
         public event Action<int> SeatArrived;
+        /// <summary>자리, 감정 표현 종류(DuskVillager.Emote*). 호스트가 알린 것만 온다.</summary>
+        public event Action<int, int> SeatEmoted;
+        /// <summary>자리, 글. 호스트가 알린 것만 온다(DuskChat 이 그린다).</summary>
+        public event Action<int, string> SeatChatted;
 
         NetworkManager manager;
         CustomMessagingManager registered;
@@ -222,6 +271,10 @@ namespace BlurryMemory
             if (GetComponent<DuskSkyClock>() == null) gameObject.AddComponent<DuskSkyClock>();
             if (GetComponent<DuskScroll>() == null) gameObject.AddComponent<DuskScroll>();
             if (GetComponent<DuskShops>() == null) gameObject.AddComponent<DuskShops>();
+            if (GetComponent<DuskPickGlow>() == null) gameObject.AddComponent<DuskPickGlow>();
+            if (GetComponent<DuskEmotes>() == null) gameObject.AddComponent<DuskEmotes>();
+            if (GetComponent<DuskChat>() == null) gameObject.AddComponent<DuskChat>();
+            if (GetComponent<DuskToys>() == null) gameObject.AddComponent<DuskToys>();
         }
 
         void Start()
@@ -499,7 +552,7 @@ namespace BlurryMemory
             foreach (var it in Items) if (Array.IndexOf(DuskLiarContent.DirectiveKinds[category], (int)it.kind) >= 0) n++;
             return n;
         }
-        /// <summary>The fewest candidates any directive has this round (12 or more with the full 36).</summary>
+        /// <summary>The fewest candidates any directive has this round (6 or more with two of each kind).</summary>
         public int FewestDirectiveCandidates
         {
             get
@@ -629,6 +682,13 @@ namespace BlurryMemory
         /// <summary>Called once the local player stands on its seat. Five of these start the round.</summary>
         public bool RequestReady() => SendAct(DuskAct.Ready);
 
+        /// <summary>감정 표현. 규칙과는 무관하고, 호스트가 종류와 간격만 확인해 모두에게 알린다.</summary>
+        public bool RequestEmote(int kind)
+        {
+            if (LocalSeat < 0 || kind < 0 || kind >= DuskVillager.EmoteCount) return false;
+            return SendAct(DuskAct.Emote, kind);
+        }
+
         /// <summary>E. Picks the free object the player is looking at (or the nearest one at their feet).</summary>
         public bool RequestPickNearest()
         {
@@ -664,7 +724,7 @@ namespace BlurryMemory
             return SendAct(DuskAct.Submit);
         }
 
-        /// <summary>R in free talk only: agree (true) or withdraw (false) "finish early". Each 30-second speech always runs in full.</summary>
+        /// <summary>R in free talk only: agree (true) or withdraw (false) "finish early". Each speech (speechSeconds) always runs in full.</summary>
         public bool RequestSkip(bool agree = true)
         {
             if (LocalSeat < 0 || Phase != DuskPhase.FreeTalk) return false;
@@ -677,6 +737,14 @@ namespace BlurryMemory
             if (Phase != DuskPhase.Vote || LocalSeat < 0 || seat == LocalSeat || seat < 0 || seat >= SeatCount) return false;
             if (!SeatTable[seat].Occupied || SeatTable[LocalSeat].Has(FlagVoted)) return false;
             return SendAct(DuskAct.Vote, seat);
+        }
+
+        /// <summary>지목된 라이어만, Guess 단계에서만: 시민이 받은 지령이 무엇이었는지 하나 고른다. 판정은 호스트가 한다.</summary>
+        public bool LocalCanGuess => Phase == DuskPhase.Guess && LocalSeat >= 0 && LocalIsLiar;
+        public bool RequestGuess(int category)
+        {
+            if (!LocalCanGuess || category < 0 || category >= DuskLiarContent.Categories.Length) return false;
+            return SendAct(DuskAct.Guess, category);
         }
 
         /// <summary>At the result. The next round starts when all five have asked.</summary>
@@ -749,7 +817,7 @@ namespace BlurryMemory
             return n;
         }
 
-        /// <summary>Voice follows the table: lobby, own 30 seconds, free talk and the result. Silent otherwise.</summary>
+        /// <summary>Voice follows the table: lobby, own speech turn, free talk and the result. Silent otherwise.</summary>
         public static bool TalkAllowed(DuskPhase phase, byte speaker, int seat)
         {
             switch (phase)
@@ -803,7 +871,7 @@ namespace BlurryMemory
             sb.Append(" items=").Append(Items.Length);
             if (Phase == DuskPhase.Result)
                 sb.Append(" liarSeat=").Append(ResultLiarSeat).Append(" accused=").Append(ResultAccusedSeat == None ? -1 : ResultAccusedSeat)
-                  .Append(" citizensWin=").Append(ResultCitizensWin ? 1 : 0);
+                  .Append(" citizensWin=").Append(ResultCitizensWin ? 1 : 0).Append(" guess=").Append(ResultGuess);
             return sb.ToString();
         }
 
@@ -833,6 +901,11 @@ namespace BlurryMemory
                 registered.RegisterNamedMessageHandler(MsgAct, (sender, reader) => Dispatch(MsgAct, sender, reader));
                 registered.RegisterNamedMessageHandler(MsgVoiceUp, (sender, reader) => Dispatch(MsgVoiceUp, sender, reader));
                 registered.RegisterNamedMessageHandler(MsgVoiceDown, (sender, reader) => Dispatch(MsgVoiceDown, sender, reader));
+                registered.RegisterNamedMessageHandler(MsgEmote, (sender, reader) => Dispatch(MsgEmote, sender, reader));
+                registered.RegisterNamedMessageHandler(MsgChatUp, (sender, reader) => Dispatch(MsgChatUp, sender, reader));
+                registered.RegisterNamedMessageHandler(MsgChat, (sender, reader) => Dispatch(MsgChat, sender, reader));
+                registered.RegisterNamedMessageHandler(MsgToyUp, (sender, reader) => Dispatch(MsgToyUp, sender, reader));
+                registered.RegisterNamedMessageHandler(MsgToy, (sender, reader) => Dispatch(MsgToy, sender, reader));
             }
             if (m.IsServer) ServerTick();
         }
@@ -848,7 +921,7 @@ namespace BlurryMemory
             SpeakerSeat = None;
             Notice = 0;
             ResultLiarSeat = ResultAccusedSeat = None;
-            ResultCategory = -1;
+            ResultCategory = ResultGuess = -1;
             SkyStartServerTime = -1;
             Items = Array.Empty<ItemInfo>();
             for (int i = 0; i < SeatCount; i++) SeatTable[i] = new SeatInfo { client = NoClient };
@@ -868,6 +941,11 @@ namespace BlurryMemory
                 case MsgAct: if (manager.IsServer) ServerAct(sender, reader); break;
                 case MsgVoiceUp: if (manager.IsServer) GetComponent<DuskLiarVoice>().ServerReceive(sender, reader); break;
                 case MsgVoiceDown: if (fromServer) GetComponent<DuskLiarVoice>().ClientReceive(reader); break;
+                case MsgEmote: if (fromServer) ApplyEmote(reader); break;
+                case MsgChatUp: if (manager.IsServer) ServerChat(sender, reader); break;
+                case MsgChat: if (fromServer) ApplyChat(reader); break;
+                case MsgToyUp: if (manager.IsServer) GetComponent<DuskToys>().ServerReceive(ServerSeatOf(sender), reader); break;
+                case MsgToy: if (fromServer) GetComponent<DuskToys>().ClientReceive(reader); break;
             }
         }
 
@@ -919,6 +997,7 @@ namespace BlurryMemory
             reader.ReadValueSafe(out byte accused);
             reader.ReadValueSafe(out byte win);
             reader.ReadValueSafe(out int category);
+            reader.ReadValueSafe(out int guess);
             reader.ReadValueSafe(out double skyStart);
             reader.ReadValueSafe(out float skyDuration);
             SkyStartServerTime = skyStart;
@@ -954,12 +1033,65 @@ namespace BlurryMemory
             ResultAccusedSeat = accused;
             ResultCitizensWin = win != 0;
             ResultCategory = category;
+            ResultGuess = guess;
             LocalSeat = localSeat;
             firstSnapshot = false;
             if (pendingRole.round == Round && Phase != DuskPhase.Waiting) TakeRole();
             StateVersion++;
             StateChanged?.Invoke();
             for (int i = 0; i < SeatCount; i++) if ((arrivedMask & (1 << i)) != 0) SeatArrived?.Invoke(i);
+        }
+
+        // ---- 글 채팅. 규칙과 무관: 호스트는 보낸 자리, 길이, 간격만 본다.
+        public bool RequestChat(string text)
+        {
+            if (manager == null || !manager.IsListening || LocalSeat < 0 || string.IsNullOrWhiteSpace(text)) return false;
+            text = text.Trim();
+            if (text.Length > DuskChat.MaxLength) text = text.Substring(0, DuskChat.MaxLength);
+            var writer = new FastBufferWriter(64, Allocator.Temp, 1024);
+            try
+            {
+                writer.WriteValueSafe(text);
+                return ToServer(MsgChatUp, writer, NetworkDelivery.ReliableSequenced);
+            }
+            finally { writer.Dispose(); }
+        }
+
+        readonly float[] sChatAt = new float[SeatCount];
+
+        void ServerChat(ulong sender, FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out string text);
+            int seat = ServerSeatOf(sender);
+            if (seat < 0 || string.IsNullOrWhiteSpace(text)) return;
+            text = text.Replace('\n', ' ').Replace('\r', ' ').Trim();
+            if (text.Length > DuskChat.MaxLength) text = text.Substring(0, DuskChat.MaxLength);
+            float now = Time.realtimeSinceStartup;
+            if (now - sChatAt[seat] < DuskChat.Cooldown - 0.1f) return;
+            sChatAt[seat] = now;
+            var writer = new FastBufferWriter(64, Allocator.Temp, 1024);
+            try
+            {
+                writer.WriteValueSafe((byte)seat);
+                writer.WriteValueSafe(text);
+                for (int i = 0; i < SeatCount; i++)
+                    if (sSeats[i].Occupied) ToClient(sSeats[i].client, MsgChat, writer, NetworkDelivery.ReliableSequenced);
+            }
+            finally { writer.Dispose(); }
+        }
+
+        void ApplyChat(FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out byte seat);
+            reader.ReadValueSafe(out string text);
+            if (seat < SeatCount && SeatTable[seat].Occupied) SeatChatted?.Invoke(seat, text);
+        }
+
+        void ApplyEmote(FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out byte seat);
+            reader.ReadValueSafe(out byte kind);
+            if (seat < SeatCount && SeatTable[seat].Occupied) SeatEmoted?.Invoke(seat, kind);
         }
 
         (int round, int role, int category, int memory) pendingRole = (-1, -1, -1, -1);
@@ -986,10 +1118,11 @@ namespace BlurryMemory
         // ================================================================== host only
         readonly SeatInfo[] sSeats = new SeatInfo[SeatCount];
         readonly byte[] sVotes = new byte[SeatCount];
+        readonly float[] sEmoteAt = new float[SeatCount];
         ItemInfo[] sItems = Array.Empty<ItemInfo>();
         DuskPhase sPhase;
         float sPhaseEnd;
-        int sRound, sCategory = -1, sMemory = -1;
+        int sRound, sCategory = -1, sMemory = -1, sGuess = -1;
         byte sSpeaker = None, sLiar = None, sAccused = None, sNotice;
         bool sWin, serverStarted, dirty;
         readonly System.Random rng = new();
@@ -1077,6 +1210,9 @@ namespace BlurryMemory
                 case DuskPhase.Vote:
                     if (timeUp || ServerAll(FlagVoted)) ServerTally();
                     break;
+                case DuskPhase.Guess:           // 지목된 라이어가 시간 안에 고르지 못하면 틀린 것으로 친다
+                    if (timeUp) ServerGuessed(-1);
+                    break;
                 case DuskPhase.Result:
                     if (ServerAll(FlagRematch)) ServerEnter(DuskPhase.Starting, startSeconds);
                     break;
@@ -1111,7 +1247,7 @@ namespace BlurryMemory
             }
             sItems = Array.Empty<ItemInfo>();
             sLiar = sAccused = None;
-            sCategory = sMemory = -1;
+            sCategory = sMemory = sGuess = -1;
             sWin = false;
             sNotice = notice;
             ServerEnter(DuskPhase.Waiting, 0f);
@@ -1130,6 +1266,7 @@ namespace BlurryMemory
             sLiar = (byte)rng.Next(SeatCount);
             sCategory = rng.Next(DuskLiarContent.Categories.Length);
             sMemory = sCategory * 2 + rng.Next(2);
+            sGuess = -1;
             sAccused = None;
             sWin = false;
             sNotice = 0;
@@ -1163,7 +1300,7 @@ namespace BlurryMemory
             }
         }
 
-        // Every kind copiesPerItem times (36), never more, however many shelf places the scene has (45 with five houses).
+        // Every kind copiesPerItem times (24 with two of each), never more, however many shelf places the scene has (45 with five houses).
         // Each shop gets its own three kinds, shuffled over its shelves; the remaining kinds go to the ordinary rooms.
         // What does not fit where it belongs (a shop missing or short of shelves) goes to whatever place is still free.
         ItemInfo[] ServerDeal()
@@ -1268,7 +1405,19 @@ namespace BlurryMemory
                 else if (count[i] == top && top > 0) tie = true;
             }
             sAccused = top > 0 && !tie ? (byte)best : None;      // a tie or no ballots is a failed accusation
-            sWin = sAccused == sLiar;
+            sGuess = -1;
+            sWin = false;
+            // 지목이 빗나가면 그대로 라이어 승. 라이어를 맞게 지목했으면 결과 전에 라이어에게 마지막 기회를 준다.
+            if (sAccused != None && sAccused == sLiar) ServerEnter(DuskPhase.Guess, guessSeconds);
+            else ServerEnter(DuskPhase.Result, 0f);
+        }
+
+        // 지목된 라이어의 답(없으면 -1). 시민의 지령을 맞히면 라이어 승, 틀리거나 시간 초과면 시민 승.
+        void ServerGuessed(int guess)
+        {
+            if (sPhase != DuskPhase.Guess) return;
+            sGuess = guess;
+            sWin = guess != sCategory;
             ServerEnter(DuskPhase.Result, 0f);
         }
 
@@ -1331,11 +1480,33 @@ namespace BlurryMemory
                     sSeats[seat].flags |= FlagVoted;
                     dirty = true;
                     break;
+                case DuskAct.Guess:             // 라이어 자리에서 온 것만, 한 번만(받는 즉시 결과로 넘어간다)
+                    if (sPhase != DuskPhase.Guess || seat != sLiar) break;
+                    if (arg < 0 || arg >= DuskLiarContent.Categories.Length) break;
+                    ServerGuessed(arg);
+                    break;
                 case DuskAct.Rematch:
                     if (sPhase != DuskPhase.Result || sSeats[seat].Has(FlagRematch)) break;
                     sSeats[seat].flags |= FlagRematch;
                     dirty = true;
                     break;
+                case DuskAct.Emote:             // 상태는 건드리지 않는다: 종류와 간격만 보고 그대로 알린다
+                {
+                    if (arg < 0 || arg >= DuskVillager.EmoteCount) break;
+                    float now = Time.realtimeSinceStartup;
+                    if (now - sEmoteAt[seat] < DuskEmotes.Cooldown - 0.15f) break;
+                    sEmoteAt[seat] = now;
+                    var writer = new FastBufferWriter(8, Allocator.Temp);
+                    try
+                    {
+                        writer.WriteValueSafe((byte)seat);
+                        writer.WriteValueSafe((byte)arg);
+                        for (int i = 0; i < SeatCount; i++)
+                            if (sSeats[i].Occupied) ToClient(sSeats[i].client, MsgEmote, writer, NetworkDelivery.ReliableSequenced);
+                    }
+                    finally { writer.Dispose(); }
+                    break;
+                }
             }
         }
 
@@ -1355,6 +1526,7 @@ namespace BlurryMemory
                 writer.WriteValueSafe(result ? sAccused : None);
                 writer.WriteValueSafe((byte)(result && sWin ? 1 : 0));
                 writer.WriteValueSafe(result ? sCategory : -1);
+                writer.WriteValueSafe(result ? sGuess : -1);                  // 라이어가 고른 지령도 결과에서만
                 writer.WriteValueSafe(sSkyStart);
                 writer.WriteValueSafe(skySeconds);
                 for (int i = 0; i < SeatCount; i++)

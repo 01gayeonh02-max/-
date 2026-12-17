@@ -138,7 +138,7 @@ namespace BlurryMemory
 
         // the round has the players on their mats from the scroll, and from the reveal to the vote
         static bool MatPhase(DuskPhase phase) =>
-            phase == DuskPhase.Briefing || phase == DuskPhase.Reveal || phase == DuskPhase.Speech || phase == DuskPhase.FreeTalk || phase == DuskPhase.Vote;
+            phase == DuskPhase.Briefing || phase == DuskPhase.Reveal || phase == DuskPhase.Speech || phase == DuskPhase.FreeTalk || phase == DuskPhase.Vote || phase == DuskPhase.Guess;
 
         bool CanRideNow() => game != null && manager != null && manager.IsListening && !MatPhase(game.Phase);
 
@@ -173,6 +173,100 @@ namespace BlurryMemory
             rigid.isKinematic = true;
             rigid.useGravity = false;
             lastTramPosition = transform.position;
+            Dress();
+        }
+
+        /// <summary>
+        /// 2026-12-15 가연: 옛 전차 모형은 구멍이 많고 허술했다. 블렌더로 새로 만든 한 량(창마다 유리, 긴 나무 의자, 손잡이, 천장 등)을 입히고
+        /// 씬에 있던 옛 모형은 그리지 않는다. 크기와 서는 자리는 그대로다(폭 1.88, 길이 5.32, 바닥 0.72).
+        /// </summary>
+        void Dress()
+        {
+            var model = Resources.Load<GameObject>("DuskTram/Tram");
+            if (model == null) return;
+            Material template = null;
+            foreach (var old in GetComponentsInChildren<Renderer>(true))
+            {
+                if (template == null && old.sharedMaterial != null && old.sharedMaterial.HasProperty("_BaseColor")) template = old.sharedMaterial;
+                old.enabled = false;
+            }
+            var shader = template != null ? template.shader : Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) return;
+            var car = Instantiate(model, transform, false);
+            car.name = "Tram (new)";
+            car.transform.localPosition = Vector3.zero;
+            car.transform.localRotation = Quaternion.identity;
+            car.transform.localScale = Vector3.one;
+            foreach (var c in car.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            // 길이가 옆으로 나왔으면 돌려 세운다(내보내기 축에 기대지 않는다)
+            var all = car.GetComponentsInChildren<Renderer>(true);
+            if (all.Length == 0) return;
+            // (전차는 선로를 따라 비스듬히 서 있으므로 세계 기준 상자가 아니라 전차 기준으로 잰다)
+            float wide = 0f, longways = 0f;
+            foreach (var f in car.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (f.sharedMesh == null) continue;
+                var b = f.sharedMesh.bounds;
+                var toCar = transform.worldToLocalMatrix * f.transform.localToWorldMatrix;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 corner = toCar.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
+                    wide = Mathf.Max(wide, Mathf.Abs(corner.x));
+                    longways = Mathf.Max(longways, Mathf.Abs(corner.z));
+                }
+            }
+            if (wide > longways) car.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            var glass = Resources.Load<Material>("DuskTram/TramGlass");
+            var made = new System.Collections.Generic.Dictionary<string, Material>();
+            Material Paint(string name)
+            {
+                if (made.TryGetValue(name, out var m)) return m;
+                if (name.StartsWith("TramGlass") && glass != null) return made[name] = glass;
+                m = template != null ? new Material(template) : new Material(shader);
+                m.name = name;
+                foreach (var map in new[] { "_BaseMap", "_MainTex", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap" })
+                    if (m.HasProperty(map)) m.SetTexture(map, null);
+                m.DisableKeyword("_NORMALMAP");
+                m.DisableKeyword("_METALLICSPECGLOSSMAP");
+                Color colour = new Color(0.5f, 0.5f, 0.5f);
+                float metal = 0f, smooth = 0.3f;
+                if (name.StartsWith("TramBody")) { colour = new Color(0.07f, 0.24f, 0.17f); smooth = 0.55f; }
+                else if (name.StartsWith("TramCream")) { colour = new Color(0.80f, 0.73f, 0.55f); smooth = 0.4f; }
+                else if (name.StartsWith("TramRoof")) { colour = new Color(0.23f, 0.24f, 0.25f); smooth = 0.2f; }
+                else if (name.StartsWith("TramWood")) { colour = new Color(0.30f, 0.17f, 0.09f); smooth = 0.45f; }
+                else if (name.StartsWith("TramSeat")) { colour = new Color(0.46f, 0.28f, 0.14f); smooth = 0.5f; }
+                else if (name.StartsWith("TramFloor")) { colour = new Color(0.24f, 0.16f, 0.10f); smooth = 0.25f; }
+                else if (name.StartsWith("TramMetal")) { colour = new Color(0.07f, 0.07f, 0.08f); metal = 0.6f; smooth = 0.45f; }
+                else if (name.StartsWith("TramBrass")) { colour = new Color(0.72f, 0.52f, 0.20f); metal = 0.9f; smooth = 0.7f; }
+                else if (name.StartsWith("TramPlate")) { colour = new Color(0.06f, 0.07f, 0.10f); smooth = 0.5f; }
+                else if (name.StartsWith("TramLamp"))
+                {
+                    colour = new Color(1f, 0.88f, 0.62f);
+                    m.EnableKeyword("_EMISSION");
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", new Color(1f, 0.78f, 0.42f) * 2.4f);
+                }
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", colour);
+                if (m.HasProperty("_Color")) m.SetColor("_Color", colour);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+                return made[name] = m;
+            }
+            foreach (var r in all)
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = Paint(mats[i] != null ? mats[i].name : "Tram");
+                r.sharedMaterials = mats;
+            }
+            // 객실 등: 저녁 골목에서 안이 따뜻하게 보인다
+            var lamp = new GameObject("Tram lamp").AddComponent<Light>();
+            lamp.transform.SetParent(transform, false);
+            lamp.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.80f, 0.52f);
+            lamp.range = 4.2f;
+            lamp.intensity = 2.2f;
+            lamp.shadows = LightShadows.None;
         }
 
         void OnDestroy()
@@ -663,8 +757,8 @@ namespace BlurryMemory
                 else if (game.HouseAt(player.transform.position) < 0)
                 {
                     int stop = NearestStop(player.transform.position, out float d);
+                    // (2026-12-15 가연: "전차 정류장 n m" 안내는 거슬려서 뺐다. 정류장에 닿았을 때만 알린다)
                     if (stop >= 0 && d <= StopRange) text = game.FindPickTarget() >= 0 ? "" : "전차 정류장  ·  E  타기 예약";
-                    else if (stop >= 0 && d <= 12f) text = "전차 정류장 " + Mathf.CeilToInt(d - StopRange) + " m";
                 }
             }
             if (text.Length == 0) return;

@@ -142,7 +142,7 @@ namespace BlurryMemory
             var player = game != null ? game.LocalPlayer : null;
             var phase = game != null ? game.Phase : DuskPhase.Waiting;
             bool seated = player != null && player.IsSpawned && player == placed && game.LocalSeat >= 0 &&
-                          (phase == DuskPhase.Briefing || phase == DuskPhase.Reveal || phase == DuskPhase.Speech || phase == DuskPhase.FreeTalk || phase == DuskPhase.Vote);
+                          (phase == DuskPhase.Briefing || phase == DuskPhase.Reveal || phase == DuskPhase.Speech || phase == DuskPhase.FreeTalk || phase == DuskPhase.Vote || phase == DuskPhase.Guess);
             IsSeated = seated;
             // on the mat the movement keys do nothing, and no speed is carried into the moment the mat lets go
             var localWalker = player != null ? player.GetComponent<BukchonWalker>() : null;

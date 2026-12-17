@@ -1,0 +1,181 @@
+{
+ "TailorMirror turned": 2.5,
+ "TailorBoltShelf turned": 0.5,
+ "TailorCuttingTable turned": 1.5,
+ "table completed": {
+  "kept": "near",
+  "ofDepth": 0.63
+ },
+ "doorLeaf": {
+  "width": 1.625,
+  "height": 1.901,
+  "hingeLocal": [
+   1.875,
+   -3.02,
+   0.57
+  ]
+ },
+ "showWindows": {
+  "transomL": [
+   -1.617,
+   -0.52,
+   2.355,
+   2.682
+  ],
+  "windowL": [
+   -1.617,
+   -0.52,
+   0.86,
+   2.297
+  ],
+  "returnL": [
+   -0.24,
+   0.028,
+   0.934,
+   2.26
+  ],
+  "door": [
+   0.407,
+   1.686,
+   0.987,
+   2.27
+  ],
+  "returnR": [
+   2.06,
+   2.349,
+   1.014,
+   2.265
+  ],
+  "windowR": [
+   2.626,
+   3.723,
+   0.85,
+   2.286
+  ],
+  "transomR": [
+   2.614,
+   3.804,
+   2.355,
+   2.682
+  ]
+ },
+ "TailorBoltCounterL": {
+  "min": [
+   -3.97,
+   -1.03,
+   0.45
+  ],
+  "max": [
+   -3.29,
+   1.27,
+   1.23
+  ],
+  "triangles": 1800
+ },
+ "TailorBoltCounterR": {
+  "min": [
+   3.29,
+   -1.03,
+   0.45
+  ],
+  "max": [
+   3.97,
+   1.27,
+   1.23
+  ],
+  "triangles": 1800
+ },
+ "TailorBoltShelfTall": {
+  "min": [
+   3.72,
+   -2.85,
+   0.45
+  ],
+  "max": [
+   4.14,
+   -1.15,
+   1.5
+  ],
+  "triangles": 1800
+ },
+ "TailorBoltShelfTallUpper": {
+  "min": [
+   3.72,
+   -2.85,
+   1.5
+  ],
+  "max": [
+   4.14,
+   -1.15,
+   2.55
+  ],
+  "triangles": 1800
+ },
+ "TailorBackCounter": {
+  "min": [
+   -1.4,
+   0.62,
+   0.45
+  ],
+  "max": [
+   1.4,
+   1.3,
+   1.23
+  ],
+  "triangles": 2486
+ },
+ "TailorCuttingTable": {
+  "min": [
+   -2.6,
+   -1.625,
+   0.45
+  ],
+  "max": [
+   -0.6,
+   -0.775,
+   1.15
+  ],
+  "triangles": 2486
+ },
+ "TailorFittingMirror": {
+  "min": [
+   -4.115,
+   -2.85,
+   0.45
+  ],
+  "max": [
+   -3.565,
+   -1.25,
+   2.45
+  ],
+  "triangles": 3998
+ },
+ "boltSource": {
+  "size": [
+   0.487,
+   0.074,
+   0.072
+  ],
+  "triangles": 1250
+ },
+ "bolts": {
+  "count": 12,
+  "length": 0.62,
+  "thickness": 0.092,
+  "triangles": 3840
+ },
+ "hingeWorldBlender": [
+  6.1364,
+  8.4413,
+  0.57
+ ],
+ "houseYawDegrees": -44.0,
+ "triangles": {
+  "TailorSet": 32618,
+  "TailorDoorLeaf": 6450,
+  "TailorGlass": 14,
+  "TailorDoorGlass": 2,
+  "TailorWoolBolts": 3840
+ },
+ "atlas": 1024
+}

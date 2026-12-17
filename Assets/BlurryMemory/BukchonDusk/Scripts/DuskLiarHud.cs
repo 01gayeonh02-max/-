@@ -15,6 +15,7 @@ namespace BlurryMemory
         Font font;
         GUIStyle title, body, small, centre, nameTag;
         int voteChoice = -1;
+        int guessChoice = -1;
         DuskPhase lastPhase;
         int target = -1;
         DuskLiarStage stage;
@@ -36,14 +37,15 @@ namespace BlurryMemory
         void Update()
         {
             if (game == null) return;
-            if (game.Phase != lastPhase) { lastPhase = game.Phase; voteChoice = -1; }
+            if (game.Phase != lastPhase) { lastPhase = game.Phase; voteChoice = -1; guessChoice = -1; }
             var kb = Keyboard.current;
-            bool active = kb != null && Application.isFocused && game.LocalSeat >= 0;
-            voice.PushToTalk = active && kb.vKey.isPressed;
+            bool active = kb != null && Application.isFocused && game.LocalSeat >= 0 && !DuskChat.Typing;     // 채팅을 치는 동안 키는 글자다
+            voice.PushToTalk = active && kb.tKey.isPressed;      // 배그식: T 말하기, V 는 시점 전환
             target = game.FindPickTarget();
             WatchOwnHands();
             if (scroll == null) scroll = GetComponent<DuskScroll>();
             if (!active || (scroll != null && scroll.IsLocking)) return;     // the scroll has the keys while it is in the hands
+            if (DuskEmotes.TakesKeys) return;                                // 감정 표현 휠이 떠 있는 동안 숫자 키는 휠의 것
             switch (game.Phase)
             {
                 case DuskPhase.Collect:
@@ -52,7 +54,10 @@ namespace BlurryMemory
                     if (kb.eKey.wasPressedThisFrame && !DuskTramRide.TakesE(game, target)) PressPick();
                     if (kb.gKey.wasPressedThisFrame && !game.RequestDrop() && game.LocalHeldItem >= 0 && !game.CanDropHere)
                         Say("내려놓기는 집 안에서만 됩니다. 들고 자리로 가서 F로 내놓으세요.");
-                    if (kb.fKey.wasPressedThisFrame && !game.RequestSubmit() && !game.LocalSubmitted && !game.LocalOnSeat)
+                    // 배그식: F 는 눈앞의 것과 상호작용. 멍석 위에서는 내놓기, 그 밖에서 주울 것이 있으면 줍기(E 도 그대로 된다)
+                    if (kb.fKey.wasPressedThisFrame && DuskToys.TakesF) { }     // 놀잇감 앞에서는 F 가 놀잇감의 것
+                    else if (kb.fKey.wasPressedThisFrame && !game.LocalOnSeat && game.LocalHeldItem < 0 && target >= 0) PressPick();
+                    else if (kb.fKey.wasPressedThisFrame && !game.RequestSubmit() && !game.LocalSubmitted && !game.LocalOnSeat)
                         Say("내놓기는 자기 멍석 위에서만 됩니다.  " + SeatWay());
                     break;
                 case DuskPhase.FreeTalk:
@@ -62,6 +67,15 @@ namespace BlurryMemory
                     for (int i = 0; i < DuskLiarGame.SeatCount; i++)
                         if (Digit(kb, i).wasPressedThisFrame) ChooseVote(i);
                     if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) ConfirmVote();
+                    break;
+                case DuskPhase.Guess:
+                    // 지목된 라이어만: 숫자 키(1~9, 0, -, =)나 ↑↓로 지령을 고르고 Enter로 답한다. 투표와 같은 방식.
+                    if (!game.LocalCanGuess) break;
+                    for (int i = 0; i < GuessKeys && i < DuskLiarContent.Categories.Length; i++)
+                        if (GuessKey(kb, i).wasPressedThisFrame) ChooseGuess(i);
+                    if (kb.downArrowKey.wasPressedThisFrame) ChooseGuess(guessChoice < 0 ? 0 : (guessChoice + 1) % DuskLiarContent.Categories.Length);
+                    if (kb.upArrowKey.wasPressedThisFrame) ChooseGuess(guessChoice <= 0 ? DuskLiarContent.Categories.Length - 1 : guessChoice - 1);
+                    if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) ConfirmGuess();
                     break;
                 case DuskPhase.Result:
                     if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) game.RequestRematch();
@@ -189,6 +203,80 @@ namespace BlurryMemory
             return game.RequestVote(voteChoice);
         }
 
+        // ------------------------------------------------------------------ 라이어의 마지막 기회: 지령 맞히기
+        const int GuessKeys = 12;
+        static readonly string[] GuessKeyLabels = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" };
+
+        /// <summary>고르기만 하고 아직 보내지 않은 지령 번호, 없으면 -1.</summary>
+        public int GuessChoice => guessChoice;
+        /// <summary>지령 목록은 지목된 라이어의 화면에만 그린다.</summary>
+        public bool GuessListShown => game != null && game.LocalCanGuess;
+
+        /// <summary>지령 하나를 고른다(라이어만, Guess 단계에서만). 아직 아무것도 보내지 않는다.</summary>
+        public bool ChooseGuess(int category)
+        {
+            if (game == null || !game.LocalCanGuess || category < 0 || category >= DuskLiarContent.Categories.Length) return false;
+            guessChoice = category;
+            return true;
+        }
+
+        /// <summary>고른 지령으로 답한다. 맞았는지는 호스트가 정한다.</summary>
+        public bool ConfirmGuess()
+        {
+            if (game == null || !game.LocalCanGuess || guessChoice < 0) return false;
+            return game.RequestGuess(guessChoice);
+        }
+
+        static KeyControl GuessKey(Keyboard kb, int i)
+        {
+            switch (i)
+            {
+                case 0: return kb.digit1Key;
+                case 1: return kb.digit2Key;
+                case 2: return kb.digit3Key;
+                case 3: return kb.digit4Key;
+                case 4: return kb.digit5Key;
+                case 5: return kb.digit6Key;
+                case 6: return kb.digit7Key;
+                case 7: return kb.digit8Key;
+                case 8: return kb.digit9Key;
+                case 9: return kb.digit0Key;
+                case 10: return kb.minusKey;
+                default: return kb.equalsKey;
+            }
+        }
+
+        string GuessHead => game.LocalCanGuess ? "마지막 기회  ·  지령 맞히기" : "라이어가 기억을 더듬고 있다…";
+        string GuessLine => game.LocalCanGuess ? "시민이 받은 지령을 고르세요. 맞히면 라이어의 승리입니다." : "";
+        static string GuessRow(int i) => (i < GuessKeyLabels.Length ? GuessKeyLabels[i] : "·") + "     " + DuskLiarContent.Categories[i];
+
+        /// <summary>Guess 단계에 이 화면에 쓰이는 글 전부(검수용). 라이어가 아니면 한 줄뿐이고 지령 목록은 없다.</summary>
+        public string GuessScreenText
+        {
+            get
+            {
+                if (game == null || game.Phase != DuskPhase.Guess || game.LocalSeat < 0) return "";
+                var sb = new System.Text.StringBuilder(GuessHead);
+                if (GuessLine.Length > 0) sb.Append('\n').Append(GuessLine);
+                if (GuessListShown)
+                    for (int i = 0; i < DuskLiarContent.Categories.Length; i++) sb.Append('\n').Append(GuessRow(i));
+                return sb.ToString();
+            }
+        }
+
+        /// <summary>결과 화면의 한 줄: 라이어가 지목되었을 때 지령을 맞혔는지 틀렸는지. 지목이 빗나간 판에는 "".</summary>
+        public string VerdictLine
+        {
+            get
+            {
+                if (game == null || game.Phase != DuskPhase.Result || !game.ResultLiarCaught) return "";
+                if (game.ResultGuess < 0) return "라이어가 지령을 틀렸다  ·  시간 안에 고르지 못했습니다.";
+                string said = Pick(DuskLiarContent.Categories, game.ResultGuess);
+                return game.ResultGuessRight ? "라이어가 지령을 맞혔다  ·  “" + said + "”"
+                                             : "라이어가 지령을 틀렸다  ·  “" + said + "”(이)라고 답했습니다.";
+            }
+        }
+
         static KeyControl Digit(Keyboard kb, int i)
         {
             switch (i)
@@ -312,16 +400,20 @@ namespace BlurryMemory
                     break;
                 case DuskPhase.Speech:
                     head = game.SpeakerSeat == DuskLiarGame.None ? "발언" : SeatName(game.SpeakerSeat) + "의 차례";
-                    line = game.SpeakerSeat == game.LocalSeat ? "왜 이 물건인지 말해 주세요. V를 누른 채 말합니다." : "듣는 차례입니다. 지금은 발언자만 말할 수 있습니다.";
+                    line = game.SpeakerSeat == game.LocalSeat ? "왜 이 물건인지 말해 주세요. T를 누른 채 말합니다." : "듣는 차례입니다. 지금은 발언자만 말할 수 있습니다.";
                     break;
                 case DuskPhase.FreeTalk:
                     head = "자유 토의";
-                    line = "누구나 V를 누른 채 말할 수 있습니다.  빨리 끝내기 동의 " + game.CountFlag(DuskLiarGame.FlagSkip) + " / 5";
+                    line = "누구나 T를 누른 채 말할 수 있습니다.  빨리 끝내기 동의 " + game.CountFlag(DuskLiarGame.FlagSkip) + " / 5";
                     break;
                 case DuskPhase.Vote:
                     head = "라이어 지목";
                     line = me.Has(DuskLiarGame.FlagVoted) ? "투표했습니다.  " + game.CountFlag(DuskLiarGame.FlagVoted) + " / 5"
                                                          : "비밀 투표입니다. 자기 자신은 지목할 수 없습니다.";
+                    break;
+                case DuskPhase.Guess:
+                    head = GuessHead;
+                    line = GuessLine;
                     break;
                 default:
                     head = game.ResultCitizensWin ? "시민 승리" : "라이어 승리";
@@ -394,6 +486,24 @@ namespace BlurryMemory
                 if (Cursor.lockState == CursorLockMode.Locked) GUI.Label(new Rect(w * 0.5f + 243, 6 + bh, 158, 20), "Esc로 커서를 풀고 클릭 · R", small);
             }
 
+            // ---- 라이어의 마지막 기회: 지령 목록은 지목된 라이어의 화면에만. 다른 자리는 위의 한 줄만 본다.
+            if (phase == DuskPhase.Guess && GuessListShown && (scroll == null || !scroll.IsLocking))
+            {
+                var cats = DuskLiarContent.Categories;
+                const float rowHeight = 24f, pw = 430f;
+                float gh = 46f + cats.Length * rowHeight + 34f, gx = w * 0.5f - pw * 0.5f, gy = Mathf.Max(headTop + 70f, h * 0.5f - gh * 0.5f + 16f);
+                Panel(new Rect(gx, gy, pw, gh), new Color(0.055f, 0.06f, 0.07f, 0.9f));
+                GUI.Label(new Rect(gx + 14, gy + 8, pw - 28, 26), "시민이 받은 지령은 무엇이었을까", centre);
+                for (int i = 0; i < cats.Length; i++)
+                {
+                    var r = new Rect(gx + 14, gy + 42 + i * rowHeight, pw - 28, rowHeight - 2f);
+                    if (guessChoice == i) Panel(r, new Color(0.55f, 0.33f, 0.12f, 0.85f));
+                    GUI.Label(new Rect(r.x + 12, r.y, r.width - 24, r.height), GuessRow(i), guessChoice == i ? LeftBold() : body);
+                }
+                GUI.Label(new Rect(gx + 14, gy + gh - 32, pw - 28, 26),
+                    guessChoice >= 0 ? "Enter  ·  “" + cats[guessChoice] + "”(으)로 답하기" : "숫자 키나 ↑↓로 하나를 고르세요", centre);
+            }
+
             // What only this player knows is written on the scroll and nowhere else: no role or directive on the HUD.
 
             // ---- right: the five seats
@@ -424,7 +534,8 @@ namespace BlurryMemory
             if (phase == DuskPhase.Reveal || phase == DuskPhase.Result)
             {
                 bool result = phase == DuskPhase.Result;
-                float ph = result ? 262 : 190, px = w * 0.5f - 215, py = h * 0.5f - ph * 0.5f + 20;
+                string verdict = result ? VerdictLine : "";
+                float ph = (result ? 262 : 190) + (verdict.Length > 0 ? 24 : 0), px = w * 0.5f - 215, py = h * 0.5f - ph * 0.5f + 20;
                 Panel(new Rect(px, py, 430, ph), new Color(0.055f, 0.06f, 0.07f, 0.9f));
                 float y = py + 12;
                 if (result)
@@ -436,6 +547,11 @@ namespace BlurryMemory
                     GUI.Label(new Rect(px + 14, y, 402, 24), "라이어는 " + liarName + "였습니다.   " + accused, centre);
                     GUI.Label(new Rect(px + 14, y + 24, 402, 24), "시민의 지령: " + Pick(DuskLiarContent.Categories, game.ResultCategory), centre);
                     y += 54;
+                    if (verdict.Length > 0)
+                    {
+                        GUI.Label(new Rect(px + 14, y - 4, 402, 24), verdict, centre);
+                        y += 24;
+                    }
                 }
                 for (int i = 0; i < DuskLiarGame.SeatCount; i++)
                 {
@@ -461,28 +577,33 @@ namespace BlurryMemory
                     {
                         int held = game.LocalHeldItem;
                         if (held >= 0) keys = "들고 있는 것: " + DuskLiarContent.ItemName(game.Items[held].kind) + (game.CanDropHere ? "     G 내려놓기" : "     (내려놓기는 집 안에서만)");
-                        else if (phase == DuskPhase.Collect && target >= 0) keys = "E 줍기: " + DuskLiarContent.ItemName(game.Items[target].kind);
-                        else keys = phase != DuskPhase.Collect ? "더 주울 수 없습니다" : game.LocalHouse < 0 ? "물건은 집 안 선반·탁자에 있습니다 · 열린 문으로 들어가세요" : "물건 가까이에서 E 줍기";
+                        else if (phase == DuskPhase.Collect && target >= 0) keys = "F 줍기: " + DuskLiarContent.ItemName(game.Items[target].kind);
+                        else keys = phase != DuskPhase.Collect ? "더 주울 수 없습니다" : game.LocalHouse < 0 ? "물건은 집 안 선반·탁자에 있습니다 · 열린 문으로 들어가세요" : "물건 가까이에서 F 줍기";
                         keys += game.LocalOnSeat ? (held >= 0 ? "     F 내 자리에 내놓기" : "     F 빈손으로 내놓기") : "     자기 자리에서 F 내놓기";
                     }
                     break;
                 case DuskPhase.Speech:
-                    keys = game.SpeakerSeat == game.LocalSeat ? "V 누르고 말하기     (30초가 모두 주어집니다)" : "";
+                    keys = game.SpeakerSeat == game.LocalSeat ? "T 누르고 말하기     (" + Mathf.RoundToInt(game.speechSeconds) + "초가 모두 주어집니다)" : "";
                     break;
                 case DuskPhase.FreeTalk:
-                    keys = "V 누르고 말하기     R 빨리 끝내기 " + (me.Has(DuskLiarGame.FlagSkip) ? "동의 취소" : "동의");
+                    keys = "T 누르고 말하기     R 빨리 끝내기 " + (me.Has(DuskLiarGame.FlagSkip) ? "동의 취소" : "동의");
                     break;
                 case DuskPhase.Vote:
                     keys = me.Has(DuskLiarGame.FlagVoted) ? "" :
                         voteChoice >= 0 ? (voteChoice + 1) + "번 자리 선택됨     Enter 또는 위 투표 버튼으로 확정     숫자 키로 바꾸기" : "숫자 1~5 또는 위 버튼으로 지목할 자리 고르기";
                     break;
+                case DuskPhase.Guess:
+                    keys = !game.LocalCanGuess ? "" :
+                        guessChoice >= 0 ? GuessKeyLabels[Mathf.Min(guessChoice, GuessKeyLabels.Length - 1)] + "번 지령 선택됨     Enter로 답하기     숫자 키·↑↓로 바꾸기"
+                                         : "숫자 키(1~9, 0, -, =)나 ↑↓로 지령 고르기     Enter로 답하기";
+                    break;
                 case DuskPhase.Waiting:
                 case DuskPhase.Result:
-                    keys = "V 누르고 말하기";
+                    keys = "T 누르고 말하기";
                     break;
             }
             if (scroll != null && scroll.IsLocking) keys = "";
-            else if (scroll != null && scroll.CanTakeOut && phase != DuskPhase.Result) keys += (keys.Length > 0 ? "     " : "") + "T 두루마리 다시 보기";
+            else if (scroll != null && scroll.CanTakeOut && phase != DuskPhase.Result && phase != DuskPhase.Guess) keys += (keys.Length > 0 ? "     " : "") + "Tab 두루마리";
             if (game.LocalCanTalk)
             {
                 if (voice.IsCapturing) keys += voice.IsSendingTone ? "     ● 시험음 보내는 중" : "     ● 말하는 중";
@@ -493,6 +614,33 @@ namespace BlurryMemory
                 Panel(new Rect(390, h - 55, w - 409, 36), Ink);
                 GUI.Label(new Rect(402, h - 53, w - 430, 32), keys, small);
                 if (voice.IsCapturing) Panel(new Rect(390, h - 21, (w - 409) * Mathf.Clamp01(voice.InputLevel * 2.5f), 2), Amber);
+            }
+            // ---- 배그식: 가운데 조준점(3인칭에서도 무엇을 보는지 알게)과, 오른쪽 아래의 시점·자세
+            var own = DuskVillager.Own;
+            var walker = own != null ? own.Walker : null;
+            if (walker != null && (scroll == null || !scroll.IsLocking) && !DuskEmotes.TakesKeys)
+            {
+                if (Cursor.lockState == CursorLockMode.Locked)
+                {
+                    Panel(new Rect(w * 0.5f - 2.5f, h * 0.5f - 2.5f, 5f, 5f), new Color(0f, 0f, 0f, 0.55f));
+                    Panel(new Rect(w * 0.5f - 1.5f, h * 0.5f - 1.5f, 3f, 3f), new Color(0.96f, 0.93f, 0.86f, 0.9f));
+                    // 손 닿는 물건을 보고 있으면 조준점 둘레에 네 귀가 선다(집을 수 있다는 표시)
+                    var glow = GetComponent<DuskPickGlow>();
+                    if (glow != null && glow.HighlightedInReach)
+                    {
+                        var warm = new Color(1f, 0.86f, 0.55f, 0.95f);
+                        float cx = w * 0.5f, cy = h * 0.5f, r = 9f + Mathf.Sin(Time.realtimeSinceStartup * 5f) * 1f;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            float sx = (k & 1) == 0 ? -1f : 1f, sy = (k & 2) == 0 ? -1f : 1f;
+                            Panel(new Rect(cx + sx * r - (sx > 0 ? 5f : 0f), cy + sy * r - 1f, 5f, 2f), warm);
+                            Panel(new Rect(cx + sx * r - 1f, cy + sy * r - (sy > 0 ? 5f : 0f), 2f, 5f), warm);
+                        }
+                    }
+                }
+                string stance = (walker.ThirdPerson ? "3인칭" : "1인칭") + " · " + (walker.Crouched ? "앉음" : "서 있음");
+                Panel(new Rect(w - 469, h - 86, 450, 26), Ink);
+                GUI.Label(new Rect(w - 461, h - 86, 440, 26), stance + "     V 시점  C 앉기  Space 점프  Alt 둘러보기", small);
             }
             GUI.matrix = oldMatrix;
         }

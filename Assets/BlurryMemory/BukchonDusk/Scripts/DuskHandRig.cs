@@ -189,7 +189,7 @@ namespace BlurryMemory
             float pitch = root.parent != null ? Mathf.DeltaAngle(0f, root.parent.localEulerAngles.x) : 0f;
             bool free = !holding && gesture < 0f && DuskVillager.Own != null;
             Retired = Mathf.MoveTowards(Retired, free ? Mathf.InverseLerp(62f, 70f, pitch) : 0f, dt * 6f);
-            bool on = Retired < 0.98f;
+            bool on = false;     // 2026-12-15: 옛 손 모형은 그리지 않는다. 몸(Mixamo 캐릭터)의 팔이 보인다. 물건 자리 계산만 남긴다
             if (on != drawnOn)
             {
                 drawnOn = on;

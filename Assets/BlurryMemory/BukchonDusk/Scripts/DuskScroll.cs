@@ -92,8 +92,20 @@ namespace BlurryMemory
 
         struct Line { public string text; public int pixels; public float size, y; }
 
+        static DuskScroll local;
+        /// <summary>두루마리를 쥐는 두 손의 자리(양 끝 막대 뒤). 쥐고 있지 않으면 false. 2026-12-15부터 옛 손 모형 대신 몸(DuskVillager)의 팔이 여기로 온다.</summary>
+        public static bool Grips(out Vector3 right, out Vector3 left)
+        {
+            right = left = default;
+            if (local == null || local.rightHand == null || local.leftHand == null || !local.rightHand.Out || !local.leftHand.Out) return false;
+            right = local.rightHand.Holder.position;
+            left = local.leftHand.Holder.position;
+            return true;
+        }
+
         void Awake()
         {
+            local = this;
             game = GetComponent<DuskLiarGame>();
             stage = GetComponent<DuskLiarStage>();
             Font.textureRebuilt += FontRebuilt;
@@ -177,16 +189,16 @@ namespace BlurryMemory
                 WriteText();
                 Enter(Stage.Descending);
             }
-            if (!Application.isFocused) return;
+            if (!Application.isFocused || DuskChat.Typing) return;
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (CanInteract)
             {
-                bool key = kb != null && (kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+                bool key = kb != null && (kb.eKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
                 bool click = mouse != null && mouse.leftButton.wasPressedThisFrame && OverScroll(mouse.position.ReadValue());
                 if (key || click) Interact();
             }
-            else if (CanTakeOut && kb != null && kb.tKey.wasPressedThisFrame) TakeOut();
+            else if (CanTakeOut && kb != null && kb.tabKey.wasPressedThisFrame) TakeOut();      // 배그식: Tab 은 가진 것 보기
         }
 
         /// <summary>Is this screen point (pixels, origin bottom left) on the scroll? The click test the mouse uses.</summary>
@@ -642,9 +654,9 @@ namespace BlurryMemory
             Part("Hanging Cord", pouch, cylinder, string_, new Vector3(-0.05f, 0.42f, 0.01f), new Vector3(0.002f, 0.24f, 0.002f));
 
             var template = stage != null ? stage.litTemplate : null;
-            var skin = Plain("Dusk Scroll Skin", new Color(0.78f, 0.58f, 0.46f), 0.30f);
-            var cotton = DuskCloth.Make(template, "Dusk Scroll Sleeve", DuskVillager.JacketColor(game.LocalSeat));
-            owned.Add(cotton);
+            // 2026-12-15: 몸이 Mixamo 캐릭터라, 두루마리를 쥔 손과 소매도 그 몸의 자리 색으로 맞춘다(살색·한복 소매 아님)
+            var skin = Plain("Dusk Scroll Skin", DuskVillager.BodyColor(game.LocalSeat), 0.22f);
+            var cotton = skin;
             rightHand = GripHand.Make(right, skin, cotton);
             leftHand = GripHand.Make(left, skin, cotton);
             left.localScale = new Vector3(-1f, 1f, 1f);         // the left end, rod and hand are the right ones mirrored (set after the hand is fitted)
@@ -763,6 +775,8 @@ namespace BlurryMemory
         sealed class GripHand
         {
             Transform holder;
+            public Transform Holder => holder;
+            public bool Out => holder != null && holder.gameObject.activeInHierarchy;
             readonly Transform[,] bones = new Transform[5, 3];
             readonly Quaternion[,] rest = new Quaternion[5, 3];
             readonly Vector3[,] axis = new Vector3[5, 3];
@@ -780,6 +794,7 @@ namespace BlurryMemory
                 hand.home = new Vector3(0f, -0.085f, 0.034f) - fingers * 0.078f;
                 hand.holder.localPosition = hand.home;
                 hand.holder.localRotation = Quaternion.LookRotation(fingers, Vector3.forward);
+                model = null;                    // 2026-12-15: 옛 손 모형은 만들지 않는다. 쥘 자리(holder)만 남기고 몸의 팔이 온다
                 if (model == null) return hand;
 
                 var instance = Object.Instantiate(model, hand.holder, false);

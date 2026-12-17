@@ -282,7 +282,7 @@ namespace BlurryMemory
             position = default; rotation = Quaternion.identity; scale = 1f; act = 0; progress = 0f;
             if (seat < 0 || seat >= players.Length || players[seat] == null) return false;
             var player = players[seat];
-            if (seat == game.LocalSeat)
+            if (seat == game.LocalSeat && DuskVillager.OwnThirdPerson < 0.5f)     // 3인칭에서는 내 물건도 몸의 손에 있다
             {
                 var rig = DuskHandRig.Local;
                 var cam = game.LocalCamera;
@@ -300,7 +300,7 @@ namespace BlurryMemory
                 else return false;
                 return true;
             }
-            var villager = villagers[seat];
+            var villager = seat == game.LocalSeat ? DuskVillager.Own : villagers[seat];
             if (villager != null && villager.HoldPoint != null)
             {
                 position = villager.HoldPoint.position; rotation = villager.HoldPoint.rotation;
@@ -333,11 +333,12 @@ namespace BlurryMemory
                     dressed[i] = player;        // one attempt per spawned player; without the model the prefab body stays
                     villagers[i] = DuskVillager.Attach(player.GetComponent<BukchonWalker>(), litTemplate, i);
                 }
-                if (villagers[i] != null)
+                var seen = villagers[i] != null ? villagers[i] : player != null && player.IsOwner ? DuskVillager.Own : null;     // 내 몸도 든 것을 안다(3인칭에서 보인다)
+                if (seen != null)
                 {
                     int held = game.HeldItemOf(i);
                     // the object's resting place is where it was taken from: a shelf is reached for, the ground bent down to
-                    villagers[i].Observe(held >= 0 ? game.Items[held].kind : -1, held >= 0 ? game.Items[held].position.y - player.transform.position.y : 0f);
+                    seen.Observe(held >= 0 ? game.Items[held].kind : -1, held >= 0 ? game.Items[held].position.y - player.transform.position.y : 0f, held >= 0 ? game.Items[held].position : default);
                 }
                 // what was handed in stays under a cloth until everyone has gathered
                 if (covers[i] != null)

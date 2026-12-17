@@ -1,0 +1,30 @@
+{
+ "floor": 0.88,
+ "ceiling": 2.808,
+ "back": -2.418,
+ "front": 2.418,
+ "seatBoxFace": 0.292,
+ "seatBoxTop": 1.136,
+ "seatBoxEnds": [
+  -2.161,
+  2.059
+ ],
+ "wall": 0.801,
+ "wallUnderCeiling": 0.735,
+ "aisle": 0.585,
+ "triangles": 2976,
+ "benchLength": 2.11,
+ "benchSeat": 1.3,
+ "benchDepth": 0.521,
+ "min": [
+  -0.801,
+  -2.398,
+  0.88
+ ],
+ "max": [
+  0.801,
+  2.398,
+  2.848
+ ],
+ "boardsFacingWrongWay": 0
+}
