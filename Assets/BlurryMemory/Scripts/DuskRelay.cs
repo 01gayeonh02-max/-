@@ -81,7 +81,8 @@ namespace BlurryMemory
         {
             if (!Linked) return "이 프로젝트가 Unity Cloud 에 연결되지 않아 참가 코드를 쓸 수 없습니다.";
             string text = e.Message ?? "";
-            if (text.IndexOf("join code", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (text.IndexOf("join code", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0
+                || text.IndexOf("bad request", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "그 참가 코드의 방을 찾지 못했습니다. 코드를 다시 확인하세요(방장이 방을 닫으면 코드도 사라집니다).";
             return "중계 서버에 닿지 못했습니다. 인터넷 연결을 확인하세요. (" + (text.Length > 70 ? text.Substring(0, 70) : text) + ")";
         }
