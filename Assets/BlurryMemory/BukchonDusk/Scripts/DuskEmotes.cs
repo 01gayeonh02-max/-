@@ -305,8 +305,9 @@ namespace BlurryMemory
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1000f, Screen.height / 610f), 0.48f, 2.5f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             float h = Screen.height / scale;
-            string text = WheelOpen ? "칸 클릭 또는 ` 떼기 · 실행     숫자 키 · 바로 선택     Esc · 닫기"
-                : Time.realtimeSinceStartup < toastUntil ? "감정 표현: " + toast : "` (Esc 아래 키) 누르고 있기 · 감정 표현";
+            // 평소에는 아무것도 띄우지 않는다(조작법은 Esc 창에 있다): 휠이 떠 있거나 방금 무언가 했을 때만
+            if (!WheelOpen && Time.realtimeSinceStartup >= toastUntil) { GUI.matrix = oldMatrix; return; }
+            string text = WheelOpen ? "칸 클릭 또는 ` 떼기 · 실행     숫자 키 · 바로 선택     Esc · 닫기" : "감정 표현: " + toast;
             var box = new Rect(18, h - 86, WheelOpen ? 430 : 262, 26);
             GUI.color = new Color(0.06f, 0.05f, 0.04f, 0.62f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);

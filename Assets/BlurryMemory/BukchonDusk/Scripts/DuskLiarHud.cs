@@ -37,7 +37,8 @@ namespace BlurryMemory
         void Update()
         {
             if (game == null) return;
-            if (game.Phase != lastPhase) { lastPhase = game.Phase; voteChoice = -1; guessChoice = -1; }
+            if (game.Phase != lastPhase) { lastPhase = game.Phase; voteChoice = -1; guessChoice = -1; if (game.LocalSeat >= 0) Announce(lastPhase); }
+            Tick();
             var kb = Keyboard.current;
             bool active = kb != null && Application.isFocused && game.LocalSeat >= 0 && !DuskChat.Typing;     // 채팅을 치는 동안 키는 글자다
             voice.PushToTalk = active && kb.tKey.isPressed;      // 배그식: T 말하기, V 는 시점 전환
@@ -48,6 +49,11 @@ namespace BlurryMemory
             if (DuskEmotes.TakesKeys) return;                                // 감정 표현 휠이 떠 있는 동안 숫자 키는 휠의 것
             switch (game.Phase)
             {
+                case DuskPhase.Waiting:
+                    // 방장만: Enter 로 지금 모인 사람들과 시작한다
+                    if (game.LocalIsHost && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) && !game.RequestStart())
+                        Say(game.OccupiedSeats < DuskLiarGame.MinPlayers ? "혼자서는 시작할 수 없습니다. 한 명 더 들어와야 합니다." : "아직 자리에 서지 않은 사람이 있습니다.");
+                    break;
                 case DuskPhase.Collect:
                 case DuskPhase.Return:
                     // at a tram stop with nothing to pick up in reach, and on the tram, E belongs to the tram
@@ -371,32 +377,33 @@ namespace BlurryMemory
             switch (phase)
             {
                 case DuskPhase.Waiting:
-                    head = "대기 중  ·  " + game.OccupiedSeats + " / 5명";
-                    line = game.Notice == 1 ? "참가자가 나가 대기로 돌아왔습니다. 다섯 명이 모이면 다시 시작합니다."
-                                            : "다섯 명이 자리에 서면 자동으로 시작합니다.";
+                    head = "자유 시간  ·  " + game.OccupiedSeats + " / " + game.RoomSize + "명";
+                    line = game.Notice == 1 ? "참가자가 나가 이번 판이 멈췄습니다. 방장이 다시 시작할 수 있습니다."
+                         : game.LocalIsHost ? (game.CanStart ? "Enter  ·  지금 모인 " + game.OccupiedSeats + "명으로 게임 시작" : "한 명 더 들어오면 시작할 수 있습니다.")
+                         : "방장이 시작하면 카운트다운이 뜹니다. 그동안 마을을 둘러보세요.";
                     timed = false;
                     break;
                 case DuskPhase.Starting:
                     head = "곧 시작합니다";
-                    line = "각자 받은 내용은 자기 화면에만 보입니다.";
+                    line = "카운트다운이 끝나면 자기 멍석에서 두루마리를 받습니다.";
                     break;
                 case DuskPhase.Briefing:
-                    head = "두루마리  ·  준비 " + game.StowedCount + " / 5";
-                    line = me.Has(DuskLiarGame.FlagStowed) ? "갈무리했습니다. 다섯 명이 모두 넣으면 물건 찾기가 시작됩니다."
+                    head = "두루마리  ·  준비 " + game.StowedCount + " / " + game.OccupiedSeats;
+                    line = me.Has(DuskLiarGame.FlagStowed) ? "갈무리했습니다. 모두 넣으면 물건 찾기가 시작됩니다."
                                                            : "내려온 두루마리를 펴서 읽고, 말아 허리춤에 넣으세요.";
                     timed = false;
                     break;
                 case DuskPhase.Collect:
                     head = "물건 찾기" + PlaceSuffix();
-                    line = me.Has(DuskLiarGame.FlagSubmitted) ? "내놓았습니다. 다른 사람을 기다립니다." : "집 안에서 하나를 골라 들고 나와 자기 자리에 내놓으세요. 한 사람에 하나입니다.";
+                    line = me.Has(DuskLiarGame.FlagSubmitted) ? "내놓았습니다. 다른 사람을 기다립니다." : "지령에 어울리는 물건 하나를 골라 내 멍석에 내놓으세요.";
                     break;
                 case DuskPhase.Return:
                     head = "자리로 돌아오세요";
-                    line = "시간이 다 되면 들고 있는 것이 그대로 제출됩니다. 빈손도 그대로입니다.";
+                    line = "시간이 다 되면 들고 있는 것이 그대로 제출됩니다.";
                     break;
                 case DuskPhase.Reveal:
                     head = "모두의 물건";
-                    line = "모두 자기 멍석으로 모였습니다. 고개를 돌려 사람과 물건을 살펴보세요.";
+                    line = "고개를 돌려 사람과 물건을 살펴보세요.";
                     break;
                 case DuskPhase.Speech:
                     head = game.SpeakerSeat == DuskLiarGame.None ? "발언" : SeatName(game.SpeakerSeat) + "의 차례";
@@ -404,11 +411,11 @@ namespace BlurryMemory
                     break;
                 case DuskPhase.FreeTalk:
                     head = "자유 토의";
-                    line = "누구나 T를 누른 채 말할 수 있습니다.  빨리 끝내기 동의 " + game.CountFlag(DuskLiarGame.FlagSkip) + " / 5";
+                    line = "누구나 T를 누른 채 말할 수 있습니다.  빨리 끝내기 동의 " + game.CountFlag(DuskLiarGame.FlagSkip) + " / " + game.OccupiedSeats;
                     break;
                 case DuskPhase.Vote:
                     head = "라이어 지목";
-                    line = me.Has(DuskLiarGame.FlagVoted) ? "투표했습니다.  " + game.CountFlag(DuskLiarGame.FlagVoted) + " / 5"
+                    line = me.Has(DuskLiarGame.FlagVoted) ? "투표했습니다.  " + game.CountFlag(DuskLiarGame.FlagVoted) + " / " + game.OccupiedSeats
                                                          : "비밀 투표입니다. 자기 자신은 지목할 수 없습니다.";
                     break;
                 case DuskPhase.Guess:
@@ -417,14 +424,14 @@ namespace BlurryMemory
                     break;
                 default:
                     head = game.ResultCitizensWin ? "시민 승리" : "라이어 승리";
-                    line = "다시 한 판 " + game.CountFlag(DuskLiarGame.FlagRematch) + " / 5";
+                    line = "다시 한 판 " + game.CountFlag(DuskLiarGame.FlagRematch) + " / " + game.OccupiedSeats;
                     timed = false;
                     break;
             }
             // ---- vote: real buttons, candidates then "cast". They take the top strip (where BukchonWalker does not turn
             // a click into mouse-look), so the phase panel moves down below them for this phase.
             bool voteBar = phase == DuskPhase.Vote && !me.Has(DuskLiarGame.FlagVoted);
-            float barHeight = Mathf.Clamp(58f / scale - 6f, 18f, 30f), headTop = 14f, headHalf = 235f;
+            float barHeight = Mathf.Clamp(58f / scale - 6f, 18f, 30f), headTop = 14f, headHalf = 195f;
             if (voteBar)
             {
                 if (skipButton == null) skipButton = new GUIStyle(GUI.skin.button) { font = font, fontSize = 13, alignment = TextAnchor.MiddleCenter };
@@ -434,6 +441,7 @@ namespace BlurryMemory
                     var r = new Rect(bx + i * 72f, 6, 68, barHeight);
                     bool mine = i == game.LocalSeat;
                     if (voteChoice == i) Panel(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), Amber);
+                    if (!game.SeatTable[i].Occupied) continue;
                     GUI.enabled = CanVoteFor(i);
                     if (GUI.Button(r, mine ? (i + 1) + "번 (나)" : (voteChoice == i ? "▶ " : "") + (i + 1) + "번", skipButton)) ChooseVote(i);
                 }
@@ -441,12 +449,16 @@ namespace BlurryMemory
                 if (GUI.Button(new Rect(bx + 360f, 6, 106, barHeight), voteChoice >= 0 ? (voteChoice + 1) + "번에 투표" : "투표 확정", skipButton)) ConfirmVote();
                 GUI.enabled = true;
                 headTop = 6f + barHeight + 6f;
-                headHalf = 200f;
+                headHalf = 195f;
                 if (Cursor.lockState == CursorLockMode.Locked) line = "Esc로 커서를 풀고 위 버튼을 누르거나, 숫자 1~5 뒤 Enter. 자신은 지목할 수 없습니다.";
             }
             Panel(new Rect(w * 0.5f - headHalf, headTop, headHalf * 2f, 60), Ink);
             GUI.Label(new Rect(w * 0.5f - headHalf + 10, headTop + 2, headHalf * 2f - 20, 30), timed ? head + "   " + Clock(game.SecondsLeft) : head, title);
             GUI.Label(new Rect(w * 0.5f - headHalf + 10, headTop + 30, headHalf * 2f - 20, 26), line, centre);
+
+            bool reading = scroll != null && scroll.IsLocking;
+            if (!reading) Objectives(phase, me, headTop + 70f);
+            Countdown(phase, w, h, headTop);
 
             // ---- what the host has just confirmed for this player's own hands (or why a key did nothing)
             string said = Toast;
@@ -481,7 +493,7 @@ namespace BlurryMemory
                 bool agreed = me.Has(DuskLiarGame.FlagSkip);
                 float bh = Mathf.Clamp(58f / scale - 6f, 18f, 30f);
                 var rect = new Rect(w * 0.5f + 243, 6, 158, bh);
-                string text = (agreed ? "동의 취소" : "빨리 끝내기") + "  " + game.CountFlag(DuskLiarGame.FlagSkip) + " / 5";
+                string text = (agreed ? "동의 취소" : "빨리 끝내기") + "  " + game.CountFlag(DuskLiarGame.FlagSkip) + " / " + game.OccupiedSeats;
                 if (GUI.Button(rect, text, skipButton)) game.RequestSkip(!agreed);
                 if (Cursor.lockState == CursorLockMode.Locked) GUI.Label(new Rect(w * 0.5f + 243, 6 + bh, 158, 20), "Esc로 커서를 풀고 클릭 · R", small);
             }
@@ -507,18 +519,21 @@ namespace BlurryMemory
             // What only this player knows is written on the scroll and nowhere else: no role or directive on the HUD.
 
             // ---- right: the five seats
-            float lx = w - 252, ly = 62;
-            Panel(new Rect(lx, ly, 233, 28 + DuskLiarGame.SeatCount * 25), Ink);
-            GUI.Label(new Rect(lx + 11, ly + 3, 215, 22), "자리", small);
-            for (int i = 0; i < DuskLiarGame.SeatCount; i++)
+            // 물건을 찾는 동안과 두루마리를 읽는 동안, 가운데 창이 같은 것을 보여 주는 동안에는 띄우지 않는다
+            bool listed = phase == DuskPhase.Waiting || phase == DuskPhase.Starting || phase == DuskPhase.Speech || phase == DuskPhase.FreeTalk || phase == DuskPhase.Vote || phase == DuskPhase.Guess;
+            float lx = w - 226, ly = 14;
+            int rows = game.OccupiedSeats, row = 0;
+            if (listed && !reading && Cursor.lockState == CursorLockMode.Locked) Panel(new Rect(lx, ly, 210, 8 + rows * 23), Ink);
+            for (int i = 0; i < DuskLiarGame.SeatCount && listed && !reading && Cursor.lockState == CursorLockMode.Locked; i++)
             {
                 var seat = game.SeatTable[i];
-                float y = ly + 26 + i * 25;
-                if (phase == DuskPhase.Vote && voteChoice == i) Panel(new Rect(lx + 4, y, 225, 23), new Color(0.55f, 0.33f, 0.12f, 0.7f));
+                if (!seat.Occupied) continue;
+                float y = ly + 4 + row++ * 23;
+                if (phase == DuskPhase.Vote && voteChoice == i) Panel(new Rect(lx + 4, y, 202, 22), new Color(0.55f, 0.33f, 0.12f, 0.7f));
                 if (phase == DuskPhase.Speech && game.SpeakerSeat == i) Panel(new Rect(lx, y, 3, 23), Amber);
                 string status;
                 if (!seat.Occupied) status = "비어 있음";
-                else if (phase == DuskPhase.Waiting || phase == DuskPhase.Starting) status = seat.Has(DuskLiarGame.FlagReady) ? "준비됨" : "오는 중";
+                else if (phase == DuskPhase.Waiting || phase == DuskPhase.Starting) status = i == game.HostSeat ? "방장" : seat.Has(DuskLiarGame.FlagReady) ? "" : "오는 중";
                 else if (phase == DuskPhase.Briefing) status = seat.Has(DuskLiarGame.FlagStowed) ? "갈무리함" : "읽는 중";
                 else if (phase == DuskPhase.Collect || phase == DuskPhase.Return) status = seat.Has(DuskLiarGame.FlagSubmitted) ? "내놓음" : i == game.LocalSeat ? ItemText(i) : "찾는 중";
                 else if (phase == DuskPhase.FreeTalk) status = ItemText(i) + (seat.Has(DuskLiarGame.FlagSkip) ? "  · 동의" : "");
@@ -526,8 +541,8 @@ namespace BlurryMemory
                 else if (phase == DuskPhase.Result) status = ItemText(i) + "  · " + seat.votesReceived + "표" + (seat.Has(DuskLiarGame.FlagRematch) ? " · 다시" : "");
                 else status = ItemText(i);
                 if (seat.Occupied && voice.IsSeatSpeaking(i)) status += "  ♪";
-                GUI.Label(new Rect(lx + 11, y, 92, 23), SeatName(i), small);
-                GUI.Label(new Rect(lx + 100, y, 130, 23), status, small);
+                GUI.Label(new Rect(lx + 11, y, 92, 22), SeatName(i), small);
+                GUI.Label(new Rect(lx + 96, y, 112, 22), status, small);
             }
 
             // ---- centre: everyone's object, then the verdict
@@ -597,23 +612,21 @@ namespace BlurryMemory
                         guessChoice >= 0 ? GuessKeyLabels[Mathf.Min(guessChoice, GuessKeyLabels.Length - 1)] + "번 지령 선택됨     Enter로 답하기     숫자 키·↑↓로 바꾸기"
                                          : "숫자 키(1~9, 0, -, =)나 ↑↓로 지령 고르기     Enter로 답하기";
                     break;
-                case DuskPhase.Waiting:
-                case DuskPhase.Result:
-                    keys = "T 누르고 말하기";
-                    break;
             }
             if (scroll != null && scroll.IsLocking) keys = "";
             else if (scroll != null && scroll.CanTakeOut && phase != DuskPhase.Result && phase != DuskPhase.Guess) keys += (keys.Length > 0 ? "     " : "") + "Tab 두루마리";
             if (game.LocalCanTalk)
             {
                 if (voice.IsCapturing) keys += voice.IsSendingTone ? "     ● 시험음 보내는 중" : "     ● 말하는 중";
-                else if (voice.useTestTone) keys += "     (시험음 모드 · 마이크를 열지 않습니다)"; else if (!voice.HasMicrophone) keys += "     (마이크 없음 · 듣기만 됩니다)";
+
             }
             if (keys.Length > 0)
             {
-                Panel(new Rect(390, h - 55, w - 409, 36), Ink);
-                GUI.Label(new Rect(402, h - 53, w - 430, 32), keys, small);
-                if (voice.IsCapturing) Panel(new Rect(390, h - 21, (w - 409) * Mathf.Clamp01(voice.InputLevel * 2.5f), 2), Amber);
+                keys = keys.Trim();
+                float kw = Mathf.Min(w - 40f, centre.CalcSize(new GUIContent(keys)).x + 36f);
+                Panel(new Rect(w * 0.5f - kw * 0.5f, h - 44, kw, 28), Ink);
+                GUI.Label(new Rect(w * 0.5f - kw * 0.5f, h - 44, kw, 28), keys, centre);
+                if (voice.IsCapturing) Panel(new Rect(w * 0.5f - kw * 0.5f, h - 16, kw * Mathf.Clamp01(voice.InputLevel * 2.5f), 2), Amber);
             }
             // ---- 배그식: 가운데 조준점(3인칭에서도 무엇을 보는지 알게)과, 오른쪽 아래의 시점·자세
             var own = DuskVillager.Own;
@@ -638,14 +651,214 @@ namespace BlurryMemory
                         }
                     }
                 }
-                string stance = (walker.ThirdPerson ? "3인칭" : "1인칭") + " · " + (walker.Crouched ? "앉음" : "서 있음");
-                Panel(new Rect(w - 469, h - 86, 450, 26), Ink);
-                GUI.Label(new Rect(w - 461, h - 86, 440, 26), stance + "     V 시점  C 앉기  Space 점프  Alt 둘러보기", small);
             }
             GUI.matrix = oldMatrix;
         }
 
-        GUIStyle leftBold, skipButton;
+        GUIStyle leftBold, skipButton, bigNumber, bannerStyle, stepStyle, stepDone;
+
+        // ------------------------------------------------------------------ 지금 할 일 (왼쪽 위 카드)
+        readonly System.Collections.Generic.List<(string text, bool done)> steps = new System.Collections.Generic.List<(string, bool)>();
+
+        /// <summary>지금 단계에 이 사람이 해야 하는 일을 순서대로. 끝낸 줄에는 표시가 붙는다(검수용으로도 읽는다).</summary>
+        public System.Collections.Generic.IReadOnlyList<(string text, bool done)> Steps => steps;
+
+        void BuildSteps(DuskPhase phase, DuskLiarGame.SeatInfo me)
+        {
+            steps.Clear();
+            int n = game.OccupiedSeats;
+            switch (phase)
+            {
+                case DuskPhase.Waiting:
+                    steps.Add(("마을 둘러보기 (N 놀이 수첩)", false));
+                    steps.Add((game.LocalIsHost ? "모두 모이면 Enter 로 게임 시작" : "방장이 시작하기를 기다리기", false));
+                    break;
+                case DuskPhase.Starting:
+                    steps.Add(("곧 시작 · 멍석으로 모입니다", false));
+                    break;
+                case DuskPhase.Briefing:
+                    steps.Add(("두루마리를 펴서 내 지령 읽기", me.Has(DuskLiarGame.FlagStowed)));
+                    steps.Add(("말아서 허리춤에 넣기", me.Has(DuskLiarGame.FlagStowed)));
+                    steps.Add(("모두 넣을 때까지 기다리기  " + game.StowedCount + " / " + n, game.StowedCount >= n));
+                    break;
+                case DuskPhase.Collect:
+                case DuskPhase.Return:
+                {
+                    bool submitted = me.Has(DuskLiarGame.FlagSubmitted), holding = game.LocalHeldItem >= 0;
+                    steps.Add(("집·가게에서 어울리는 물건 줍기 (F)", holding || submitted));
+                    steps.Add(("마당의 내 멍석으로 돌아가기" + (submitted || game.LocalOnSeat ? "" : "  · " + Mathf.RoundToInt(SeatDistance) + " m"), submitted || (holding && game.LocalOnSeat)));
+                    steps.Add(("멍석 위에서 F 로 내놓기", submitted));
+                    if (submitted) steps.Add(("다른 사람 기다리기  " + game.CountFlag(DuskLiarGame.FlagSubmitted) + " / " + n, false));
+                    break;
+                }
+                case DuskPhase.Reveal:
+                    steps.Add(("모두가 내놓은 물건 살펴보기", false));
+                    break;
+                case DuskPhase.Speech:
+                    steps.Add((game.SpeakerSeat == game.LocalSeat ? "이 물건을 고른 까닭 말하기 (T)" : "발언 듣기 · 지령과 안 맞는 사람 찾기", false));
+                    break;
+                case DuskPhase.FreeTalk:
+                    steps.Add(("라이어 찾기 · 따져 묻기 (T 말 · Y 글)", false));
+                    steps.Add(("다 따졌으면 R 로 빨리 끝내기", me.Has(DuskLiarGame.FlagSkip)));
+                    break;
+                case DuskPhase.Vote:
+                    steps.Add(("라이어 같은 사람 고르기 (숫자 키)", voteChoice >= 0 || me.Has(DuskLiarGame.FlagVoted)));
+                    steps.Add(("Enter 로 투표하기", me.Has(DuskLiarGame.FlagVoted)));
+                    break;
+                case DuskPhase.Guess:
+                    if (game.LocalCanGuess) { steps.Add(("시민의 지령 고르기 (숫자 · ↑↓)", guessChoice >= 0)); steps.Add(("Enter 로 답하기", false)); }
+                    else steps.Add(("라이어의 답 기다리기", false));
+                    break;
+                default:
+                    steps.Add(("Enter 로 다시 한 판  " + game.CountFlag(DuskLiarGame.FlagRematch) + " / " + n, me.Has(DuskLiarGame.FlagRematch)));
+                    break;
+            }
+        }
+
+        void Objectives(DuskPhase phase, DuskLiarGame.SeatInfo me, float top)
+        {
+            BuildSteps(phase, me);
+            if (steps.Count == 0) return;
+            stepStyle ??= new GUIStyle(Style(14, new Color(0.95f, 0.93f, 0.87f), TextAnchor.MiddleLeft)) { wordWrap = false };
+            stepDone ??= new GUIStyle(Style(14, new Color(0.62f, 0.70f, 0.58f), TextAnchor.MiddleLeft)) { wordWrap = false };
+            const float x = 16f, pw = 310f, rowHeight = 24f;
+            float y = 14f, ph = 30f + steps.Count * rowHeight;
+            Panel(new Rect(x, y, pw, ph), Ink);
+            Panel(new Rect(x, y, 3, ph), Amber);
+            GUI.Label(new Rect(x + 12, y + 3, pw - 20, 22), "지금 할 일", small);
+            bool first = true;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                var (text, done) = steps[i];
+                bool now = !done && first;      // 아직 안 한 것 가운데 첫 줄이 지금 할 일
+                if (!done) first = false;
+                var r = new Rect(x + 10, y + 26 + i * rowHeight, pw - 16, rowHeight);
+                if (now) Panel(new Rect(x + 6, r.y + 1, pw - 12, rowHeight - 2), new Color(0.55f, 0.33f, 0.12f, 0.55f));
+                GUI.Label(new Rect(r.x + 2, r.y, 20, r.height), done ? "✓" : now ? "▶" : "·", done ? stepDone : stepStyle);
+                GUI.Label(new Rect(r.x + 22, r.y, r.width - 24, r.height), text, done ? stepDone : stepStyle);
+            }
+        }
+
+        // ------------------------------------------------------------------ 단계 알림과 카운트다운
+        string banner = "";
+        float bannerUntil;
+        int tickSecond = -1;
+        AudioSource beeper;
+        AudioClip tickClip, goClip;
+
+        /// <summary>단계가 바뀌면 가운데에 크게 한 번 알린다(검수용: 지금 떠 있는 글, 없으면 "").</summary>
+        public string Banner => Time.realtimeSinceStartup < bannerUntil ? banner : "";
+
+        void Announce(DuskPhase phase)
+        {
+            string text;
+            switch (phase)
+            {
+                case DuskPhase.Briefing: text = "두루마리를 읽으세요"; break;
+                case DuskPhase.Collect: text = "물건 찾기 시작!"; break;
+                case DuskPhase.Return: text = "시간 끝 · 자리로 돌아오세요"; break;
+                case DuskPhase.Reveal: text = "모두의 물건 공개"; break;
+                case DuskPhase.FreeTalk: text = "자유 토의"; break;
+                case DuskPhase.Vote: text = "라이어를 지목하세요"; break;
+                case DuskPhase.Guess: text = "라이어의 마지막 기회"; break;
+                case DuskPhase.Result: text = game.ResultCitizensWin ? "시민 승리" : "라이어 승리"; break;
+                default: return;
+            }
+            banner = text;
+            bannerUntil = Time.realtimeSinceStartup + 2.4f;
+            if (phase == DuskPhase.Collect) Beep(true);
+        }
+
+        /// <summary>크게 세는 구간: 시작 전 전부, 그리고 시간 제한이 있는 단계의 마지막 10초. 아니면 -1.</summary>
+        public int BigCount
+        {
+            get
+            {
+                if (game == null || game.LocalSeat < 0) return -1;
+                int left = Mathf.CeilToInt(game.SecondsLeft);
+                if (left <= 0) return -1;
+                switch (game.Phase)
+                {
+                    case DuskPhase.Starting: return left;
+                    case DuskPhase.Collect:
+                    case DuskPhase.Return:
+                    case DuskPhase.Vote:
+                    case DuskPhase.Guess: return left <= 10 ? left : -1;
+                    default: return -1;
+                }
+            }
+        }
+
+        void Tick()
+        {
+            int count = BigCount;
+            if (count == tickSecond) return;
+            tickSecond = count;
+            if (count > 0 && (game.Phase == DuskPhase.Starting || count <= 5)) Beep(false);
+        }
+
+        void Beep(bool go)
+        {
+            if (Application.isBatchMode) return;
+            if (beeper == null)
+            {
+                beeper = gameObject.AddComponent<AudioSource>();
+                beeper.playOnAwake = false;
+                beeper.spatialBlend = 0f;
+                tickClip = Tone("DuskTick", 660f, 0.09f);
+                goClip = Tone("DuskGo", 990f, 0.32f);
+            }
+            beeper.PlayOneShot(go ? goClip : tickClip, 0.35f);
+        }
+
+        static AudioClip Tone(string name, float pitch, float seconds)
+        {
+            const int rate = 22050;
+            var data = new float[Mathf.CeilToInt(rate * seconds)];
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)rate, fade = Mathf.Clamp01(t / 0.004f) * Mathf.Clamp01((seconds - t) / (seconds * 0.6f));
+                data[i] = Mathf.Sin(t * pitch * Mathf.PI * 2f) * fade;
+            }
+            var clip = AudioClip.Create(name, data.Length, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        void Countdown(DuskPhase phase, float w, float h, float headTop)
+        {
+            bigNumber ??= Style(96, new Color(0.98f, 0.95f, 0.86f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            bannerStyle ??= Style(38, new Color(0.98f, 0.95f, 0.86f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            int count = BigCount;
+            if (count > 0)
+            {
+                bool starting = phase == DuskPhase.Starting;
+                float beat = 1f - Mathf.Repeat(game.SecondsLeft, 1f), size = starting ? 150f : 84f;      // 숫자가 바뀔 때 커졌다 줄어든다
+                float cy = starting ? h * 0.40f : headTop + 118f, k = 1f + 0.25f * Mathf.Clamp01(1f - beat * 4f);
+                var keep = GUI.matrix;
+                var prior = GUI.color;
+                GUIUtility.ScaleAroundPivot(Vector2.one * k * (size / 150f), new Vector2(w * 0.5f, cy) * (Screen.width / w));
+                GUI.color = new Color(0f, 0f, 0f, 0.55f);
+                GUI.Label(new Rect(w * 0.5f - 147f, cy - 72f, 300f, 150f), count.ToString(), bigNumber);
+                GUI.color = starting || count > 5 ? Color.white : new Color(1f, 0.62f, 0.42f);
+                GUI.Label(new Rect(w * 0.5f - 150f, cy - 75f, 300f, 150f), count.ToString(), bigNumber);
+                GUI.color = prior;
+                GUI.matrix = keep;
+                if (starting) GUI.Label(new Rect(w * 0.5f - 300f, cy + 78f, 600f, 50f), "게임이 시작됩니다", bannerStyle);
+            }
+            string said = Banner;
+            if (said.Length > 0 && phase != DuskPhase.Starting && (scroll == null || !scroll.IsLocking || phase == DuskPhase.Briefing))
+            {
+                float left = bannerUntil - Time.realtimeSinceStartup, fade = Mathf.Clamp01(left / 0.5f) * Mathf.Clamp01((2.4f - left) / 0.2f);
+                float by = h * 0.27f;
+                var prior = GUI.color;
+                Panel(new Rect(0, by - 6f, w, 62f), new Color(0.03f, 0.03f, 0.04f, 0.62f * fade));
+                Panel(new Rect(w * 0.5f - 130f, by + 54f, 260f, 2f), new Color(Amber.r, Amber.g, Amber.b, fade));
+                GUI.color = new Color(1f, 1f, 1f, fade);
+                GUI.Label(new Rect(0, by, w, 50f), said, bannerStyle);
+                GUI.color = prior;
+            }
+        }
         GUIStyle LeftBold() => leftBold ??= Style(15, new Color(0.96f, 0.93f, 0.86f), TextAnchor.MiddleLeft, FontStyle.Bold);
 
         // which building the local player stands in: the shop's name as on its signboard, or an ordinary house

@@ -4,47 +4,72 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace BlurryMemory
 {
     /// <summary>
-    /// Optional private-LAN room for five separate PCs. The existing "방 만들기 / 같은 PC의 방 참가" buttons and
-    /// BukchonSession are unchanged (loopback, port 17776). Only when a player presses "LAN 방 열기" does the host
-    /// listen on the LAN, and others join by typing that host's private IPv4 address. No outside service is used.
+    /// 방 찾기와 주소. 방을 연 PC는 1초마다 같은 공유기 안에 "방 이름 · 인원"을 알리고(UDP 17777, 바깥 서비스는 쓰지 않는다),
+    /// 첫 화면은 그렇게 들린 방을 목록으로 보여 준다. 다른 집에 있는 사람은 방장 PC의 주소를 직접 적어 들어온다
+    /// (그 주소는 공유기 포트 열기나 Tailscale·Radmin VPN 같은 가상 LAN 으로 닿아야 한다). 화면은 BukchonSession 이 그린다.
     /// </summary>
     public sealed class DuskLanRoom : MonoBehaviour
     {
-        public string joinAddress = "";
-        public bool IsLanHost { get; private set; }
-        public string LastError { get; private set; } = "";
+        public const int BeaconPort = 17777;
+        const string Magic = "BLURRY1";
 
-        Font font;
-        GUIStyle label, small, button, field;
-        string[] addresses = Array.Empty<string>();
+        public struct Room
+        {
+            public string name, address;
+            public int players, size;
+            public bool playing;
+            public float heardAt;
+        }
+
+        public static DuskLanRoom Current { get; private set; }
+        public string joinAddress = "";
+        public bool IsLanHost => BukchonSession.Current != null && BukchonSession.Current.IsOpenHost;
+        public string LastError { get; private set; } = "";
+        /// <summary>이 PC의 사설 주소(친구에게 불러 줄 것).</summary>
+        public string[] Addresses { get; private set; } = Array.Empty<string>();
+        /// <summary>최근 3초 안에 들린 방.</summary>
+        public readonly List<Room> Found = new List<Room>();
+
+        UdpClient listener, sender;
+        float nextBeacon, nextAddresses;
 
         void Awake()
         {
-            if (!Application.isBatchMode)
-                font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial" }, 24);
+            Current = this;
         }
 
         IEnumerator Start()
         {
-            addresses = LocalAddresses().ToArray();
+            Addresses = LocalAddresses().ToArray();
+            Listen();
             yield return null;
             yield return null;
-            // Launch arguments for multi-process checks:  -duskHost | -duskLanHost | -duskJoin [private IPv4]
+            // Launch arguments for multi-process checks:
+            //   -duskHost | -duskLanHost | -duskRoom <이름> [-duskSize n] | -duskJoin [주소] [-duskRoomName <이름>]
             var args = Environment.GetCommandLineArgs();
+            int size = BukchonSession.Capacity;
+            string roomName = "";
+            for (int i = 0; i + 1 < args.Length; i++)
+            {
+                if (Is(args[i], "-duskSize")) int.TryParse(args[i + 1], out size);
+                else if (Is(args[i], "-duskRoomName")) roomName = args[i + 1];
+            }
             for (int i = 0; i < args.Length; i++)
             {
                 if (Is(args[i], "-duskHost")) { if (BukchonSession.Current != null) BukchonSession.Current.Host(); }
                 else if (Is(args[i], "-duskLanHost")) HostLan();
+                else if (Is(args[i], "-duskRoom") && i + 1 < args.Length) { if (Ready()) BukchonSession.Current.HostRoom(args[i + 1], size); }
                 else if (Is(args[i], "-duskJoin"))
                 {
                     bool hasAddress = i + 1 < args.Length && !args[i + 1].StartsWith("-");
-                    if (hasAddress) JoinAt(args[i + 1]);
+                    if (hasAddress) JoinAt(args[i + 1], roomName);
                     else if (BukchonSession.Current != null) BukchonSession.Current.Join();
                 }
             }
@@ -54,33 +79,99 @@ namespace BlurryMemory
 
         void OnDestroy()
         {
-            if (font != null) Destroy(font);
+            if (Current == this) Current = null;
+            try { listener?.Close(); } catch (Exception) { }
+            try { sender?.Close(); } catch (Exception) { }
+        }
+
+        void Listen()
+        {
+            try
+            {
+                listener = new UdpClient();
+                listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                listener.Client.Bind(new IPEndPoint(IPAddress.Any, BeaconPort));
+                listener.Client.Blocking = false;
+            }
+            catch (Exception) { listener = null; }      // 목록 없이도 주소로는 들어갈 수 있다
         }
 
         void Update()
         {
-            var m = NetworkManager.Singleton;
-            if (IsLanHost && (m == null || !m.IsListening)) IsLanHost = false;
+            float now = Time.realtimeSinceStartup;
+            if (now >= nextAddresses)
+            {
+                nextAddresses = now + 5f;
+                Addresses = LocalAddresses().ToArray();
+            }
+            Hear(now);
+            for (int i = Found.Count - 1; i >= 0; i--) if (now - Found[i].heardAt > 3.2f) Found.RemoveAt(i);
+            var session = BukchonSession.Current;
+            if (session != null && session.IsOpenHost && session.manager != null && session.manager.IsServer && now >= nextBeacon)
+            {
+                nextBeacon = now + 1f;
+                Shout(session);
+            }
+        }
+
+        void Shout(BukchonSession session)
+        {
+            try
+            {
+                if (sender == null) sender = new UdpClient { EnableBroadcast = true };
+                var game = DuskLiarGame.Current;
+                int players = game != null ? game.OccupiedSeats : 1;
+                bool playing = game != null && game.Phase != DuskPhase.Waiting;
+                byte[] data = Encoding.UTF8.GetBytes(Magic + "|" + session.RoomName + "|" + players + "|" + session.RoomSize + "|" + (playing ? 1 : 0));
+                sender.Send(data, data.Length, new IPEndPoint(IPAddress.Broadcast, BeaconPort));
+                // 공유기마다 255.255.255.255 를 한 어댑터로만 내보내기도 한다: 각 사설 주소의 /24 로도 알린다
+                foreach (string a in Addresses)
+                {
+                    int dot = a.LastIndexOf('.');
+                    if (dot > 0 && IPAddress.TryParse(a.Substring(0, dot) + ".255", out var subnet)) sender.Send(data, data.Length, new IPEndPoint(subnet, BeaconPort));
+                }
+            }
+            catch (Exception) { }
+        }
+
+        void Hear(float now)
+        {
+            if (listener == null) return;
+            try
+            {
+                for (int guard = 0; guard < 16 && listener.Available > 0; guard++)
+                {
+                    var from = new IPEndPoint(IPAddress.Any, 0);
+                    byte[] data = listener.Receive(ref from);
+                    var part = Encoding.UTF8.GetString(data).Split('|');
+                    if (part.Length < 5 || part[0] != Magic) continue;
+                    string address = from.Address.ToString();
+                    if (Array.IndexOf(Addresses, address) >= 0) address = "127.0.0.1";      // 이 PC에서 연 방
+                    int.TryParse(part[2], out int players);
+                    int.TryParse(part[3], out int size);
+                    var room = new Room { name = BukchonSession.CleanName(part[1]), address = address, players = players, size = size, playing = part[4] == "1", heardAt = now };
+                    int at = Found.FindIndex(r => r.address == address);
+                    if (at >= 0) Found[at] = room; else Found.Add(room);
+                }
+            }
+            catch (Exception) { }
         }
 
         /// <summary>Opens the room to the private LAN on the usual port. The same-PC join keeps working against it.</summary>
         public bool HostLan()
         {
             if (!Ready()) return false;
-            // the session's own room start (seat table, menu state, approval), only listening on the LAN as well
-            if (!BukchonSession.Current.HostLan()) { LastError = "LAN 방을 열지 못했습니다. 포트 " + BukchonSession.Port + "을 다른 창이 쓰고 있는지 확인하세요."; return false; }
-            IsLanHost = true;
-            addresses = LocalAddresses().ToArray();
+            if (!BukchonSession.Current.HostLan()) { LastError = "방을 열지 못했습니다. 포트 " + BukchonSession.Port + "을 다른 창이 쓰고 있는지 확인하세요."; return false; }
             LastError = "";
             return true;
         }
 
-        /// <summary>Joins a LAN room by the host's private IPv4 address (10.x, 172.16-31.x, 192.168.x, 169.254.x or 127.x).</summary>
-        public bool JoinAt(string address)
+        /// <summary>방장 PC의 주소로 들어간다. IPv4 주소나 호스트 이름(예: 192.168.0.12, 100.x.y.z, my-pc)을 받는다.</summary>
+        public bool JoinAt(string address, string roomName = "")
         {
-            if (!IsPrivateAddress(address, out string clean)) { LastError = "사설 LAN 주소(예: 192.168.0.12)만 입력할 수 있습니다."; return false; }
+            if (!Resolve(address, out string clean)) { LastError = "주소를 알아볼 수 없습니다. 예: 192.168.0.12"; return false; }
             if (!Ready()) return false;
-            if (!BukchonSession.Current.JoinAt(clean)) { LastError = "연결을 시작하지 못했습니다."; return false; }
+            if (!BukchonSession.Current.JoinAt(clean, roomName)) { LastError = "연결을 시작하지 못했습니다."; return false; }
             joinAddress = clean;
             LastError = "";
             return true;
@@ -94,13 +185,31 @@ namespace BlurryMemory
             return true;
         }
 
+        /// <summary>적은 주소를 IPv4 로 바꾼다(숫자 주소는 그대로, 이름은 찾아본다).</summary>
+        public static bool Resolve(string text, out string clean)
+        {
+            clean = (text ?? "").Trim();
+            if (clean.Length == 0) return false;
+            int colon = clean.LastIndexOf(':');
+            if (colon > 0 && clean.IndexOf('.') >= 0) clean = clean.Substring(0, colon);       // "주소:포트"로 적어도 주소만 쓴다
+            if (IPAddress.TryParse(clean, out var ip)) { if (ip.AddressFamily != AddressFamily.InterNetwork) return false; clean = ip.ToString(); return true; }
+            try
+            {
+                foreach (var a in Dns.GetHostAddresses(clean))
+                    if (a.AddressFamily == AddressFamily.InterNetwork) { clean = a.ToString(); return true; }
+            }
+            catch (Exception) { }
+            return false;
+        }
+
         public static bool IsPrivateAddress(string text, out string clean)
         {
             clean = (text ?? "").Trim();
             if (!IPAddress.TryParse(clean, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork) return false;
             var b = ip.GetAddressBytes();
             clean = ip.ToString();
-            return b[0] == 10 || b[0] == 127 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+            // 10.x, 172.16-31.x, 192.168.x, 169.254.x, 127.x 와 Tailscale 같은 가상 LAN(100.64-127.x)
+            return b[0] == 10 || b[0] == 127 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] >= 64 && b[1] <= 127);
         }
 
         /// <summary>This PC's private IPv4 addresses, to read out to the others.</summary>
@@ -115,62 +224,13 @@ namespace BlurryMemory
                     foreach (var a in nic.GetIPProperties().UnicastAddresses)
                     {
                         string s = a.Address.ToString();
-                        if (a.Address.AddressFamily == AddressFamily.InterNetwork && !s.StartsWith("127.") && IsPrivateAddress(s, out _) && !result.Contains(s))
+                        if (a.Address.AddressFamily == AddressFamily.InterNetwork && !s.StartsWith("127.") && !s.StartsWith("169.254.") && IsPrivateAddress(s, out _) && !result.Contains(s))
                             result.Add(s);
                     }
                 }
             }
             catch (Exception) { }
             return result;
-        }
-
-        static void Panel(Rect r, Color colour)
-        {
-            var prior = GUI.color;
-            GUI.color = colour;
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = prior;
-        }
-
-        void OnGUI()
-        {
-            if (Application.isBatchMode || BukchonSession.Current == null) return;
-            var manager = BukchonSession.Current.manager;
-            if (manager == null) return;
-            if (label == null)
-            {
-                label = new GUIStyle(GUI.skin.label) { font = font, fontSize = 15, alignment = TextAnchor.MiddleLeft, wordWrap = true };
-                label.normal.textColor = new Color(0.92f, 0.90f, 0.85f);
-                small = new GUIStyle(label) { fontSize = 12 };
-                small.normal.textColor = new Color(0.76f, 0.76f, 0.72f);
-                button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 14, alignment = TextAnchor.MiddleCenter };
-                field = new GUIStyle(GUI.skin.textField) { font = font, fontSize = 15, alignment = TextAnchor.MiddleLeft };
-            }
-            var oldMatrix = GUI.matrix;
-            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1000f, Screen.height / 610f), 0.48f, 2.5f);
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            float w = Screen.width / scale, h = Screen.height / scale;
-            string mine = addresses.Length > 0 ? string.Join("  ·  ", addresses) : "찾지 못함";
-            if (!manager.IsListening)
-            {
-                // beside the session's own menu panel, bottom-aligned with it
-                const float pw = 300f, ph = 186f;
-                float x = Mathf.Max(28, w * 0.055f) + 386f + 12f, y = h - ph - Mathf.Max(30, h * 0.09f);
-                if (x + pw > w - 8) { x = w - pw - 8; y -= 286f; }
-                Panel(new Rect(x, y, pw, ph), new Color(0.067f, 0.073f, 0.081f, 0.95f));
-                GUI.Label(new Rect(x + 18, y + 10, pw - 30, 24), "다른 PC와 함께 (사설 LAN)", label);
-                GUI.Label(new Rect(x + 18, y + 34, pw - 30, 34), "같은 공유기에 있는 PC끼리만 연결됩니다. 이 PC 주소: " + mine, small);
-                if (GUI.Button(new Rect(x + 18, y + 74, pw - 36, 34), "LAN 방 열기", button)) HostLan();
-                joinAddress = GUI.TextField(new Rect(x + 18, y + 118, 150, 30), joinAddress ?? "", 15, field);
-                if (GUI.Button(new Rect(x + 176, y + 118, pw - 194, 30), "IP로 참가", button)) JoinAt(joinAddress);
-                GUI.Label(new Rect(x + 18, y + 152, pw - 30, 30), LastError.Length > 0 ? LastError : "방을 연 PC의 주소를 입력하세요. 포트 " + BukchonSession.Port, small);
-            }
-            else if (IsLanHost)
-            {
-                Panel(new Rect(196, 17, 300, 37), new Color(0.055f, 0.06f, 0.07f, 0.78f));
-                GUI.Label(new Rect(206, 19, 286, 32), "LAN 방  ·  " + mine + "  :  " + BukchonSession.Port, small);
-            }
-            GUI.matrix = oldMatrix;
         }
     }
 }

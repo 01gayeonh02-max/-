@@ -99,7 +99,7 @@ namespace BlurryMemory
             var mouse = Mouse.current;
             if (kb != null && kb.escapeKey.wasPressedThisFrame) ReleaseCursor();
             if (Application.isFocused && mouse != null && mouse.leftButton.wasPressedThisFrame &&
-                mouse.position.ReadValue().y < Screen.height - 65)
+                mouse.position.ReadValue().y < Screen.height - 65 && !BukchonSession.PointerOnMenu(mouse.position.ReadValue()))
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;

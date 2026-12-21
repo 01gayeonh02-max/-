@@ -11,7 +11,7 @@ namespace BlurryMemory
     /// everyone has their scroll and the collecting clock has not started.</summary>
     /// Guess(끝에 추가)는 Vote와 Result 사이: 라이어가 지목되었을 때만, 라이어가 시민의 지령을 맞혀 볼 마지막 기회.
     public enum DuskPhase : byte { Waiting, Starting, Collect, Return, Reveal, Speech, FreeTalk, Vote, Result, Briefing, Guess }
-    public enum DuskAct : byte { Ready, Pick, Drop, Submit, Skip, Vote, Rematch, Stow, Guess, Emote }
+    public enum DuskAct : byte { Ready, Pick, Drop, Submit, Skip, Vote, Rematch, Stow, Guess, Emote, Start }
 
     /// <summary>Words of the round. There is no single right object: several props fit every directive.</summary>
     public static class DuskLiarContent
@@ -139,6 +139,8 @@ namespace BlurryMemory
         public const ulong NoClient = ulong.MaxValue;
         public const byte FlagReady = 1, FlagSubmitted = 2, FlagSkip = 4, FlagVoted = 8, FlagRematch = 16, FlagStowed = 32;
         public const float PickRange = 2.4f, SubmitRange = 1.3f;
+        /// <summary>한 판을 시작할 수 있는 가장 적은 인원. 방 인원(2~5)은 방장이 방을 만들 때 정한다.</summary>
+        public const int MinPlayers = 2;
         const string MsgState = "Dusk.State", MsgRole = "Dusk.Role", MsgAct = "Dusk.Act";
         internal const string MsgVoiceUp = "Dusk.VoiceUp", MsgVoiceDown = "Dusk.VoiceDown";
         const string MsgEmote = "Dusk.Emote";
@@ -218,6 +220,14 @@ namespace BlurryMemory
         public readonly SeatInfo[] SeatTable = new SeatInfo[SeatCount];
         public ItemInfo[] Items { get; private set; } = Array.Empty<ItemInfo>();
         public int StateVersion { get; private set; }
+        /// <summary>방장이 정한 방 인원(2~5). 호스트가 알린 값.</summary>
+        public int RoomSize { get; private set; } = SeatCount;
+        /// <summary>이 화면이 방장(호스트)인가. 대기 중에 게임을 시작할 수 있는 사람.</summary>
+        public bool LocalIsHost => manager != null && manager.IsListening && manager.IsServer;
+        /// <summary>방장의 자리(없으면 -1).</summary>
+        public int HostSeat { get { for (int i = 0; i < SeatCount; i++) if (SeatTable[i].Occupied && SeatTable[i].client == NetworkManager.ServerClientId) return i; return -1; } }
+        /// <summary>대기 중: 방장이 시작할 수 있는가(둘 이상이 자리에 섰다).</summary>
+        public bool CanStart => Phase == DuskPhase.Waiting && OccupiedSeats >= MinPlayers && CountFlag(FlagReady) == OccupiedSeats;
         public float SecondsLeft => Mathf.Max(0f, phaseEndsAt - Time.realtimeSinceStartup);
 
         // ---- the round's sky: one start time on the network's server clock, decided by the host, the same for everyone
@@ -275,6 +285,8 @@ namespace BlurryMemory
             if (GetComponent<DuskEmotes>() == null) gameObject.AddComponent<DuskEmotes>();
             if (GetComponent<DuskChat>() == null) gameObject.AddComponent<DuskChat>();
             if (GetComponent<DuskToys>() == null) gameObject.AddComponent<DuskToys>();
+            if (GetComponent<DuskGreenery>() == null) gameObject.AddComponent<DuskGreenery>();
+            if (GetComponent<DuskStamps>() == null) gameObject.AddComponent<DuskStamps>();
         }
 
         void Start()
@@ -301,6 +313,7 @@ namespace BlurryMemory
             hooked = session;
             spawnOnMat ??= SpawnOnMat;
             session.SpawnOverride = spawnOnMat;
+            session.JoinGate = () => serverStarted && sPhase != DuskPhase.Waiting ? "게임이 진행 중입니다. 이번 판이 끝난 뒤 다시 들어오세요." : null;
         }
 
         bool SpawnOnMat(int seat, out Vector3 position, out Quaternion rotation)
@@ -679,7 +692,10 @@ namespace BlurryMemory
         public bool LocalStowed => LocalSeat >= 0 && SeatTable[LocalSeat].Has(FlagStowed);
         public int StowedCount => CountFlag(FlagStowed);
 
-        /// <summary>Called once the local player stands on its seat. Five of these start the round.</summary>
+        /// <summary>방장만, 대기 중에만: 지금 모인 사람들로 한 판을 시작한다(카운트다운 뒤 두루마리).</summary>
+        public bool RequestStart() => LocalIsHost && CanStart && SendAct(DuskAct.Start);
+
+        /// <summary>Called once the local player stands on its seat.</summary>
         public bool RequestReady() => SendAct(DuskAct.Ready);
 
         /// <summary>감정 표현. 규칙과는 무관하고, 호스트가 종류와 간격만 확인해 모두에게 알린다.</summary>
@@ -1000,6 +1016,8 @@ namespace BlurryMemory
             reader.ReadValueSafe(out int guess);
             reader.ReadValueSafe(out double skyStart);
             reader.ReadValueSafe(out float skyDuration);
+            reader.ReadValueSafe(out byte roomSize);
+            RoomSize = Mathf.Clamp(roomSize, MinPlayers, SeatCount);
             SkyStartServerTime = skyStart;
             SkyDurationSeconds = skyDuration;
             int arrivedMask = 0, localSeat = -1;
@@ -1124,7 +1142,12 @@ namespace BlurryMemory
         float sPhaseEnd;
         int sRound, sCategory = -1, sMemory = -1, sGuess = -1;
         byte sSpeaker = None, sLiar = None, sAccused = None, sNotice;
-        bool sWin, serverStarted, dirty;
+        bool sWin, serverStarted, dirty, sStartAsked;
+        /// <summary>-duskAutoStart: 방이 다 차면 방장이 누르지 않아도 시작한다(자동 검수용).</summary>
+        static readonly bool AutoStart = Array.Exists(Environment.GetCommandLineArgs(), a => string.Equals(a, "-duskAutoStart", StringComparison.OrdinalIgnoreCase));
+        int ServerRoomSize => BukchonSession.Current != null ? Mathf.Clamp(BukchonSession.Current.RoomSize, MinPlayers, SeatCount) : SeatCount;
+        int ServerOccupied { get { int n = 0; for (int i = 0; i < SeatCount; i++) if (sSeats[i].Occupied) n++; return n; } }
+        int ServerNextOccupied(int from) { for (int i = Mathf.Max(0, from); i < SeatCount; i++) if (sSeats[i].Occupied) return i; return -1; }
         readonly System.Random rng = new();
 
         internal int ServerSeatOf(ulong client)
@@ -1181,7 +1204,9 @@ namespace BlurryMemory
             switch (sPhase)
             {
                 case DuskPhase.Waiting:
-                    if (ServerAll(FlagReady)) ServerEnter(DuskPhase.Starting, startSeconds);
+                    // 방장이 시작을 눌렀을 때(둘 이상, 모두 자리에 선 뒤). 방이 다 찼다고 저절로 시작하지 않는다: 그동안은 마을을 돌아다닌다.
+                    if ((sStartAsked || (AutoStart && ServerOccupied >= ServerRoomSize)) && ServerOccupied >= MinPlayers && ServerAll(FlagReady)) ServerEnter(DuskPhase.Starting, startSeconds);
+                    sStartAsked = false;
                     break;
                 case DuskPhase.Starting:
                     if (timeUp) ServerBeginRound();
@@ -1195,11 +1220,11 @@ namespace BlurryMemory
                     break;
                 case DuskPhase.Return:
                     if (timeUp)
-                        for (int i = 0; i < SeatCount; i++) if (!sSeats[i].Has(FlagSubmitted)) ServerSubmit(i);
+                        for (int i = 0; i < SeatCount; i++) if (sSeats[i].Occupied && !sSeats[i].Has(FlagSubmitted)) ServerSubmit(i);
                     if (ServerAll(FlagSubmitted)) ServerEnter(DuskPhase.Reveal, revealSeconds);
                     break;
                 case DuskPhase.Reveal:
-                    if (timeUp) { sSpeaker = 0; ServerEnter(DuskPhase.Speech, speechSeconds); }
+                    if (timeUp) { sSpeaker = (byte)Mathf.Max(0, ServerNextOccupied(0)); ServerEnter(DuskPhase.Speech, speechSeconds); }
                     break;
                 case DuskPhase.Speech:
                     if (timeUp) ServerNextSpeaker();
@@ -1222,8 +1247,15 @@ namespace BlurryMemory
 
         bool ServerAll(byte flag)
         {
-            for (int i = 0; i < SeatCount; i++) if (!sSeats[i].Occupied || !sSeats[i].Has(flag)) return false;
-            return true;
+            // 빈 자리는 세지 않는다: 앉은 사람 모두가 했는가
+            int n = 0;
+            for (int i = 0; i < SeatCount; i++)
+            {
+                if (!sSeats[i].Occupied) continue;
+                if (!sSeats[i].Has(flag)) return false;
+                n++;
+            }
+            return n > 0;
         }
 
         void ServerEnter(DuskPhase phase, float seconds)
@@ -1263,7 +1295,11 @@ namespace BlurryMemory
                 sSeats[i].votesReceived = 0;
                 sVotes[i] = None;
             }
-            sLiar = (byte)rng.Next(SeatCount);
+            {      // 라이어는 앉은 사람 가운데 하나
+                int pick = rng.Next(Mathf.Max(1, ServerOccupied));
+                sLiar = 0;
+                for (int i = 0; i < SeatCount; i++) if (sSeats[i].Occupied && pick-- == 0) sLiar = (byte)i;
+            }
             sCategory = rng.Next(DuskLiarContent.Categories.Length);
             sMemory = sCategory * 2 + rng.Next(2);
             sGuess = -1;
@@ -1381,8 +1417,8 @@ namespace BlurryMemory
 
         void ServerNextSpeaker()
         {
-            int next = sSpeaker == None ? 0 : sSpeaker + 1;
-            if (next >= SeatCount)
+            int next = ServerNextOccupied(sSpeaker == None ? 0 : sSpeaker + 1);      // 빈 자리는 건너뛴다
+            if (next < 0)
             {
                 for (int i = 0; i < SeatCount; i++) sSeats[i].flags &= unchecked((byte)~FlagSkip);
                 ServerEnter(DuskPhase.FreeTalk, freeTalkSeconds);
@@ -1436,6 +1472,9 @@ namespace BlurryMemory
             {
                 case DuskAct.Ready:
                     if (!sSeats[seat].Has(FlagReady)) { sSeats[seat].flags |= FlagReady; dirty = true; }
+                    break;
+                case DuskAct.Start:             // 방장만: 대기 중에 지금 모인 사람들로 시작
+                    if (sPhase == DuskPhase.Waiting && sender == NetworkManager.ServerClientId) sStartAsked = true;
                     break;
                 case DuskAct.Stow:
                     if (sPhase == DuskPhase.Briefing && !sSeats[seat].Has(FlagStowed)) { sSeats[seat].flags |= FlagStowed; dirty = true; }
@@ -1529,6 +1568,7 @@ namespace BlurryMemory
                 writer.WriteValueSafe(result ? sGuess : -1);                  // 라이어가 고른 지령도 결과에서만
                 writer.WriteValueSafe(sSkyStart);
                 writer.WriteValueSafe(skySeconds);
+                writer.WriteValueSafe((byte)ServerRoomSize);
                 for (int i = 0; i < SeatCount; i++)
                 {
                     writer.WriteValueSafe(sSeats[i].client);
