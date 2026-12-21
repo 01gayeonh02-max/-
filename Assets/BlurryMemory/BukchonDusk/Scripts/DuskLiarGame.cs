@@ -285,7 +285,6 @@ namespace BlurryMemory
             if (GetComponent<DuskEmotes>() == null) gameObject.AddComponent<DuskEmotes>();
             if (GetComponent<DuskChat>() == null) gameObject.AddComponent<DuskChat>();
             if (GetComponent<DuskToys>() == null) gameObject.AddComponent<DuskToys>();
-            if (GetComponent<DuskGreenery>() == null) gameObject.AddComponent<DuskGreenery>();
             if (GetComponent<DuskStamps>() == null) gameObject.AddComponent<DuskStamps>();
         }
 
