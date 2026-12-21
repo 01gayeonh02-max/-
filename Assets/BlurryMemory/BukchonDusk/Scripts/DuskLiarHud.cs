@@ -377,7 +377,8 @@ namespace BlurryMemory
             switch (phase)
             {
                 case DuskPhase.Waiting:
-                    head = "자유 시간  ·  " + game.OccupiedSeats + " / " + game.RoomSize + "명";
+                    head = "자유 시간  ·  " + game.OccupiedSeats + " / " + game.RoomSize + "명"
+                         + (BukchonSession.Current != null && BukchonSession.Current.JoinCode.Length > 0 ? "  ·  코드 " + BukchonSession.Current.JoinCode : "");
                     line = game.Notice == 1 ? "참가자가 나가 이번 판이 멈췄습니다. 방장이 다시 시작할 수 있습니다."
                          : game.LocalIsHost ? (game.CanStart ? "Enter  ·  지금 모인 " + game.OccupiedSeats + "명으로 게임 시작" : "한 명 더 들어오면 시작할 수 있습니다.")
                          : "방장이 시작하면 카운트다운이 뜹니다. 그동안 마을을 둘러보세요.";

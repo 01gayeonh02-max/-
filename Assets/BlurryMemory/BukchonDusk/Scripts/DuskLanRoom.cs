@@ -53,6 +53,7 @@ namespace BlurryMemory
             yield return null;
             // Launch arguments for multi-process checks:
             //   -duskHost | -duskLanHost | -duskRoom <이름> [-duskSize n] | -duskJoin [주소] [-duskRoomName <이름>]
+            //   중계(참가 코드): -duskOnline <이름> [-duskSize n] | -duskCode <코드> [-duskRoomName <이름>]   (한 PC에서 여럿이면 창마다 -duskProfile <이름>)
             var args = Environment.GetCommandLineArgs();
             int size = BukchonSession.Capacity;
             string roomName = "";
@@ -66,6 +67,8 @@ namespace BlurryMemory
                 if (Is(args[i], "-duskHost")) { if (BukchonSession.Current != null) BukchonSession.Current.Host(); }
                 else if (Is(args[i], "-duskLanHost")) HostLan();
                 else if (Is(args[i], "-duskRoom") && i + 1 < args.Length) { if (Ready()) BukchonSession.Current.HostRoom(args[i + 1], size); }
+                else if (Is(args[i], "-duskOnline") && i + 1 < args.Length) { if (Ready()) BukchonSession.Current.HostOnline(args[i + 1], size); }
+                else if (Is(args[i], "-duskCode") && i + 1 < args.Length) { if (Ready()) BukchonSession.Current.JoinByCode(args[i + 1], roomName); }
                 else if (Is(args[i], "-duskJoin"))
                 {
                     bool hasAddress = i + 1 < args.Length && !args[i + 1].StartsWith("-");

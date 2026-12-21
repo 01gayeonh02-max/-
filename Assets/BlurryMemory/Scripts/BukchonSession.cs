@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using System.Text;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
 using UnityEngine;
 
 namespace BlurryMemory
 {
     /// <summary>
     /// 방 하나의 연결과 첫 화면. 방장은 방 이름과 인원(2~5)을 정해 방을 만들고(이 PC의 모든 주소에서 듣는다),
-    /// 다른 사람은 방장 PC의 주소(와 방 이름)로 들어온다. 같은 공유기 안의 방은 목록에 저절로 뜬다(DuskLanRoom).
+    /// 방을 만들면 중계(DuskRelay)에서 여섯 글자 참가 코드를 받아, 다른 집에 있는 사람도 코드만 적으면 들어온다.
+    /// 코드를 못 받으면(인터넷·Unity Cloud 연결 없음) 예전처럼 방장 PC의 주소로 들어오는 방으로 연다. 같은 공유기 안의 주소 방은 목록에 뜬다(DuskLanRoom).
     /// 들어온 뒤에는 화면에 아무것도 그리지 않고, Esc 로 커서를 풀었을 때만 방 정보·조작법·방 나가기를 보여 준다.
     /// </summary>
     public sealed class BukchonSession : MonoBehaviour
@@ -42,6 +44,10 @@ namespace BlurryMemory
         public bool IsOpenHost { get; private set; }
         /// <summary>참가자: 들어온 방의 주소.</summary>
         public string JoinedAddress { get; private set; } = "";
+        /// <summary>중계로 연(또는 들어간) 방의 참가 코드. 주소로 연 방이면 빈 글.</summary>
+        public string JoinCode { get; private set; } = "";
+        /// <summary>방장: 참가 코드를 못 받아 주소 방으로 물러났을 때 그 까닭(Esc 창에 보인다).</summary>
+        public string HostNote { get; private set; } = "";
         /// <summary>Esc 로 커서를 풀어 방 메뉴가 떠 있는 동안 true. 그 위를 누른 것은 시점 잡기로 치지 않는다(BukchonWalker).</summary>
         public static bool PointerOnMenu(Vector2 screen)
         {
@@ -55,7 +61,7 @@ namespace BlurryMemory
         public int SeatOf(ulong clientId) => seats.TryGetValue(clientId, out int seat) ? seat : -1;
         bool connecting;
         bool inWorld;
-        string message = "";
+        string message = "", waiting = "";
         Font font;
         GUIStyle heading, body, button, caption, field, picked;
         Rect menuRect;
@@ -86,6 +92,41 @@ namespace BlurryMemory
         public bool HostLan() => HostRoom("북촌", Capacity);
         /// <summary>방 이름과 인원(2~5)을 정해 방을 연다. 다른 PC에서도 이 PC 주소로 들어올 수 있다.</summary>
         public bool HostRoom(string roomName, int size) => Connect(true, "127.0.0.1", "0.0.0.0", CleanName(roomName), size);
+
+        /// <summary>참가 코드가 나오는 방을 연다(다른 집에서도 들어온다). 코드를 못 받으면 주소로 여는 방으로 물러난다.</summary>
+        public async void HostOnline(string roomName, int size)
+        {
+            if (IsBusy) return;
+            size = Mathf.Clamp(size, MinRoomSize, Capacity);
+            connecting = true;
+            message = "";
+            waiting = "참가 코드를 받는 중…";
+            var (data, code, error) = await DuskRelay.Host(size - 1);
+            if (this == null || !connecting || manager.IsListening) return;      // 그사이 나갔다
+            connecting = false;
+            waiting = "";
+            if (error != null)
+            {
+                if (HostRoom(roomName, size)) HostNote = error + " 주소로 들어오는 방으로 열었습니다.";
+                return;
+            }
+            Connect(true, "", "", CleanName(roomName), size, data, code);
+        }
+
+        /// <summary>참가 코드로 다른 집의 방에 들어간다.</summary>
+        public async void JoinByCode(string code, string roomName = "")
+        {
+            if (IsBusy) return;
+            connecting = true;
+            message = "";
+            waiting = "참가 코드로 방을 찾는 중…";
+            var (data, error) = await DuskRelay.Join(code);
+            if (this == null || !connecting || manager.IsListening) return;
+            connecting = false;
+            waiting = "";
+            if (error != null) { BackToMenu(error); return; }
+            Connect(false, "", "", CleanName(roomName), 0, data, code.Trim().ToUpperInvariant());
+        }
         /// <summary>Same as Join(), to a room on another PC. roomName 을 적으면 방장이 이름이 맞는지 확인한다(비우면 확인하지 않는다).</summary>
         public bool JoinAt(string address, string roomName = "") => !string.IsNullOrWhiteSpace(address) && Connect(false, address.Trim(), "127.0.0.1", CleanName(roomName), 0);
         public bool IsBusy => connecting || manager.IsListening || manager.ShutdownInProgress;
@@ -96,16 +137,20 @@ namespace BlurryMemory
             return text.Length > 16 ? text.Substring(0, 16) : text;
         }
 
-        bool Connect(bool hosting, string address, string listen, string roomName, int size)
+        bool Connect(bool hosting, string address, string listen, string roomName, int size, RelayServerData? relay = null, string code = "")
         {
             if (connecting || manager.IsListening || manager.ShutdownInProgress) return false;
             message = "";
             connecting = true;
             var transport = (UnityTransport)manager.NetworkConfig.NetworkTransport;
-            transport.SetConnectionData(address, Port, listen);
+            // 중계를 거치는 방이면 중계 서버로, 아니면 주소로(주소를 정하면 수송 방식도 직접 연결로 돌아간다)
+            if (relay.HasValue) transport.SetRelayServerData(relay.Value);
+            else transport.SetConnectionData(address, Port, listen);
             RoomName = hosting && roomName.Length == 0 ? "북촌" : roomName;
-            IsOpenHost = hosting && listen != "127.0.0.1";
+            IsOpenHost = hosting && !relay.HasValue && listen != "127.0.0.1";      // 주소 방만 공유기 안에 알린다
             JoinedAddress = hosting ? "" : address;
+            JoinCode = relay.HasValue ? code : "";
+            HostNote = "";
             if (hosting)
             {
                 seats.Clear();
@@ -165,7 +210,7 @@ namespace BlurryMemory
         {
             seats.Remove(id);
             if (!manager.IsServer || id == manager.LocalClientId)
-                BackToMenu(string.IsNullOrEmpty(manager.DisconnectReason) ? (connecting ? "방에 들어가지 못했습니다. 주소와 방 이름, 방이 열려 있는지 확인하세요." : "방 연결이 종료되었습니다.") : manager.DisconnectReason);
+                BackToMenu(string.IsNullOrEmpty(manager.DisconnectReason) ? (connecting ? "방에 들어가지 못했습니다. 참가 코드(또는 주소)와 방 이름, 방이 열려 있는지 확인하세요." : "방 연결이 종료되었습니다.") : manager.DisconnectReason);
         }
 
         void TransportFailed() => BackToMenu("방에 연결할 수 없습니다. 주소를 확인하고, 방장이 먼저 방을 만들었는지 보세요.");
@@ -173,8 +218,10 @@ namespace BlurryMemory
         void BackToMenu(string text)
         {
             connecting = false;
+            waiting = "";
             inWorld = false;
             IsOpenHost = false;
+            JoinCode = "";
             message = text;
             if (preview != null) preview.gameObject.SetActive(true);
             Cursor.lockState = CursorLockMode.None;
@@ -265,22 +312,24 @@ namespace BlurryMemory
             {
                 PlayerPrefs.SetString("Dusk.RoomName", CleanName(hostName));
                 PlayerPrefs.SetInt("Dusk.RoomSize", hostSize);
-                HostRoom(hostName, hostSize);
+                HostOnline(hostName, hostSize);
             }
             string mine = lan != null && lan.Addresses.Length > 0 ? string.Join("   ", lan.Addresses) : "찾지 못함";
             GUI.Label(new Rect(x + 22, y + 234, pw - 40, 20), "이 PC 주소:  " + mine, caption);
-            GUI.Label(new Rect(x + 22, y + 254, pw - 40, 54), "방을 만든 뒤 이 주소와 방 이름을 알려 주세요. 처음 열 때 Windows 방화벽이 물으면 ‘허용’을 눌러야 다른 PC가 들어옵니다.", caption);
+            GUI.Label(new Rect(x + 22, y + 254, pw - 40, 54), DuskRelay.Linked
+                ? "방을 만들면 화면 위에 여섯 글자 참가 코드가 뜹니다. 친구들에게 그 코드만 알려 주면 각자 집에서 들어옵니다."
+                : "참가 코드는 아직 쓸 수 없습니다(Unity Cloud 연결 전). 지금은 같은 공유기나 가상 LAN 에서 이 주소로 들어옵니다.", caption);
 
             // 방 참가
             float jx = x + pw + gap;
             Panel(new Rect(jx, y, pw, ph), Ink);
             Panel(new Rect(jx + 22, y + 20, 34, 2), Rule);
             GUI.Label(new Rect(jx + 20, y + 26, pw - 40, 22), "방 참가", body);
-            GUI.Label(new Rect(jx + 22, y + 54, 70, 28), "주소", body);
+            GUI.Label(new Rect(jx + 22, y + 54, 70, 28), "참가 코드", body);
             joinAddress = GUI.TextField(new Rect(jx + 96, y + 54, pw - 118, 28), joinAddress ?? "", 64, field);
             GUI.Label(new Rect(jx + 22, y + 88, 70, 28), "방 이름", body);
             joinName = GUI.TextField(new Rect(jx + 96, y + 88, pw - 118, 28), joinName ?? "", 16, field);
-            if (GUI.Button(new Rect(jx + 22, y + 124, pw - 44, 36), string.IsNullOrWhiteSpace(joinAddress) ? "이 PC의 방에 참가" : "주소로 참가", button))
+            if (GUI.Button(new Rect(jx + 22, y + 124, pw - 44, 36), string.IsNullOrWhiteSpace(joinAddress) ? "이 PC의 방에 참가" : DuskRelay.LooksLikeCode(joinAddress) ? "참가 코드로 들어가기" : "주소로 참가", button))
                 JoinFromMenu(string.IsNullOrWhiteSpace(joinAddress) ? "127.0.0.1" : joinAddress, joinName);
             GUI.Label(new Rect(jx + 22, y + 166, pw - 40, 20), "같은 공유기에서 열린 방", caption);
             int shown = 0;
@@ -295,17 +344,18 @@ namespace BlurryMemory
                     shown++;
                 }
             GUI.enabled = !connecting;
-            if (shown == 0) GUI.Label(new Rect(jx + 22, y + 188, pw - 40, 40), "아직 보이는 방이 없습니다. 다른 집에 있는 친구의 방은 위에 주소를 적어 들어갑니다.", caption);
+            if (shown == 0) GUI.Label(new Rect(jx + 22, y + 188, pw - 40, 40), "방장이 알려 준 여섯 글자 참가 코드를 위에 적으세요. (같은 공유기라면 주소를 적어도 됩니다.)", caption);
             GUI.enabled = true;
             if (connecting || message.Length > 0)
             {
                 Panel(new Rect(jx + 14, y + ph - 42, pw - 28, 34), new Color(.42f,.25f,.09f,.88f));
-                GUI.Label(new Rect(jx + 22, y + ph - 42, pw - 44, 34), connecting ? "방에 접속하는 중…" : message, caption);
+                GUI.Label(new Rect(jx + 22, y + ph - 42, pw - 44, 34), connecting ? (waiting.Length > 0 ? waiting : "방에 접속하는 중…") : message, caption);
             }
         }
 
         void JoinFromMenu(string address, string roomName)
         {
+            if (DuskRelay.LooksLikeCode(address)) { JoinByCode(address, roomName); return; }
             if (DuskLanRoom.Current != null && !DuskLanRoom.Current.JoinAt(address, roomName)) message = DuskLanRoom.Current.LastError;
             else if (DuskLanRoom.Current == null) JoinAt(address, roomName);
             if (!string.IsNullOrWhiteSpace(address) && address != "127.0.0.1") PlayerPrefs.SetString("Dusk.JoinAddress", address.Trim());
@@ -330,10 +380,12 @@ namespace BlurryMemory
             string name = RoomName.Length > 0 ? RoomName : "북촌";
             int players = game != null ? game.OccupiedSeats : 0, size = game != null ? game.RoomSize : RoomSize;
             GUI.Label(new Rect(x + 18, y + 22, pw - 36, 26), "방  “" + name + "”   " + players + " / " + size + "명", body);
-            string where = manager.IsServer
+            string where = JoinCode.Length > 0 ? "참가 코드:  " + JoinCode + "   (친구에게 이 코드를 알려 주세요)"
+                : HostNote.Length > 0 ? HostNote
+                : manager.IsServer
                 ? (IsOpenHost ? "내 주소:  " + (lan != null && lan.Addresses.Length > 0 ? string.Join("   ", lan.Addresses) : "찾지 못함") : "이 PC 안에서만 열린 방")
                 : "방장 주소:  " + JoinedAddress;
-            GUI.Label(new Rect(x + 18, y + 46, pw - 36, 20), where, caption);
+            GUI.Label(new Rect(x + 18, y + 40, pw - 36, 32), where, caption);
             if (GUI.Button(new Rect(x + 18, y + 72, pw - 36, 32), "방 나가기", button)) Leave();
             GUI.Label(new Rect(x + 18, y + 110, pw - 36, 20), "화면을 누르면 다시 걷습니다 (Esc: 이 창)", caption);
             for (int i = 0; i < Keys.Length; i++) GUI.Label(new Rect(x + 18, y + 134 + i * 19f, pw - 36, 19), Keys[i], caption);
