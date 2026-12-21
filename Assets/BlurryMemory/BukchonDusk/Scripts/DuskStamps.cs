@@ -127,6 +127,7 @@ namespace BlurryMemory
         {
             if (Event.current.type != EventType.Repaint || Application.isBatchMode || game == null || game.LocalSeat < 0) return;
             if (scroll != null && scroll.IsLocking) return;
+            GUI.depth = -50;      // 이름표·HUD 위에 그린다
             if (head == null)
             {
                 head = Style(17, new Color(0.95f, 0.93f, 0.87f), TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -138,7 +139,6 @@ namespace BlurryMemory
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1000f, Screen.height / 610f), 0.48f, 2.5f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             float w = Screen.width / scale, h = Screen.height / scale;
-            GUI.depth = -10;
             if (Time.realtimeSinceStartup < toastUntil)
             {
                 float fade = Mathf.Clamp01((toastUntil - Time.realtimeSinceStartup) / 0.4f);
@@ -152,7 +152,7 @@ namespace BlurryMemory
             {
                 const int columns = 3;
                 int rows = (Names.Length + columns - 1) / columns;
-                const float cw = 250f, rh = 24f;
+                const float cw = 286f, rh = 24f;
                 float pw = cw * columns + 32f, ph = 78f + rows * rh, x = w * 0.5f - pw * 0.5f, y = h * 0.5f - ph * 0.5f;
                 Panel(new Rect(x, y, pw, ph), new Color(0.055f, 0.06f, 0.07f, 0.93f));
                 Panel(new Rect(x + 18, y + 14, 34, 2), new Color(0.78f, 0.72f, 0.55f));

@@ -59,7 +59,7 @@ namespace BlurryMemory
         readonly Dictionary<ulong, int> seats = new();
         /// <summary>The seat (0..4) the host gave this client when approving it, or -1. Host only.</summary>
         public int SeatOf(ulong clientId) => seats.TryGetValue(clientId, out int seat) ? seat : -1;
-        bool connecting;
+        bool connecting, leaving;
         bool inWorld;
         string message = "", waiting = "";
         Font font;
@@ -140,6 +140,7 @@ namespace BlurryMemory
         bool Connect(bool hosting, string address, string listen, string roomName, int size, RelayServerData? relay = null, string code = "")
         {
             if (connecting || manager.IsListening || manager.ShutdownInProgress) return false;
+            leaving = false;
             message = "";
             connecting = true;
             var transport = (UnityTransport)manager.NetworkConfig.NetworkTransport;
@@ -209,6 +210,7 @@ namespace BlurryMemory
         void Disconnected(ulong id)
         {
             seats.Remove(id);
+            if (leaving) { if (id == manager.LocalClientId) leaving = false; return; }
             if (!manager.IsServer || id == manager.LocalClientId)
                 BackToMenu(string.IsNullOrEmpty(manager.DisconnectReason) ? (connecting ? "방에 들어가지 못했습니다. 참가 코드(또는 주소)와 방 이름, 방이 열려 있는지 확인하세요." : "방 연결이 종료되었습니다.") : manager.DisconnectReason);
         }
@@ -230,6 +232,7 @@ namespace BlurryMemory
 
         public void Leave()
         {
+            leaving = true;      // 스스로 나간 것이다: 뒤따라 오는 "연결 종료" 알림을 오류처럼 보여 주지 않는다
             if (manager.IsListening) manager.Shutdown();
             BackToMenu("");
         }
@@ -380,12 +383,13 @@ namespace BlurryMemory
             string name = RoomName.Length > 0 ? RoomName : "북촌";
             int players = game != null ? game.OccupiedSeats : 0, size = game != null ? game.RoomSize : RoomSize;
             GUI.Label(new Rect(x + 18, y + 22, pw - 36, 26), "방  “" + name + "”   " + players + " / " + size + "명", body);
-            string where = JoinCode.Length > 0 ? "참가 코드:  " + JoinCode + "   (친구에게 이 코드를 알려 주세요)"
+            string where = JoinCode.Length > 0 ? "참가 코드:  " + JoinCode
                 : HostNote.Length > 0 ? HostNote
                 : manager.IsServer
                 ? (IsOpenHost ? "내 주소:  " + (lan != null && lan.Addresses.Length > 0 ? string.Join("   ", lan.Addresses) : "찾지 못함") : "이 PC 안에서만 열린 방")
                 : "방장 주소:  " + JoinedAddress;
-            GUI.Label(new Rect(x + 18, y + 40, pw - 36, 32), where, caption);
+            GUI.Label(new Rect(x + 18, y + 46, pw - 36, HostNote.Length > 0 && JoinCode.Length == 0 ? 0 : 20), where, caption);
+            if (HostNote.Length > 0 && JoinCode.Length == 0) GUI.Label(new Rect(x + 18, y + 110, pw - 36, 20), "참가 코드를 못 받아 주소 방으로 열었습니다", caption);
             if (GUI.Button(new Rect(x + 18, y + 72, pw - 36, 32), "방 나가기", button)) Leave();
             GUI.Label(new Rect(x + 18, y + 110, pw - 36, 20), "화면을 누르면 다시 걷습니다 (Esc: 이 창)", caption);
             for (int i = 0; i < Keys.Length; i++) GUI.Label(new Rect(x + 18, y + 134 + i * 19f, pw - 36, 19), Keys[i], caption);

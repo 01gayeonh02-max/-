@@ -377,8 +377,10 @@ namespace BlurryMemory
             switch (phase)
             {
                 case DuskPhase.Waiting:
-                    head = "자유 시간  ·  " + game.OccupiedSeats + " / " + game.RoomSize + "명"
-                         + (BukchonSession.Current != null && BukchonSession.Current.JoinCode.Length > 0 ? "  ·  코드 " + BukchonSession.Current.JoinCode : "");
+                    // 참가 코드가 있는 방이면 사람 수 자리에 코드를 함께 적는다(짧게: 띠 너비를 넘으면 잘린다)
+                    string code = BukchonSession.Current != null ? BukchonSession.Current.JoinCode : "";
+                    head = code.Length > 0 ? "참가 코드  " + code + "  ·  " + game.OccupiedSeats + " / " + game.RoomSize + "명"
+                                           : "자유 시간  ·  " + game.OccupiedSeats + " / " + game.RoomSize + "명";
                     line = game.Notice == 1 ? "참가자가 나가 이번 판이 멈췄습니다. 방장이 다시 시작할 수 있습니다."
                          : game.LocalIsHost ? (game.CanStart ? "Enter  ·  지금 모인 " + game.OccupiedSeats + "명으로 게임 시작" : "한 명 더 들어오면 시작할 수 있습니다.")
                          : "방장이 시작하면 카운트다운이 뜹니다. 그동안 마을을 둘러보세요.";
@@ -451,7 +453,7 @@ namespace BlurryMemory
                 GUI.enabled = true;
                 headTop = 6f + barHeight + 6f;
                 headHalf = 195f;
-                if (Cursor.lockState == CursorLockMode.Locked) line = "Esc로 커서를 풀고 위 버튼을 누르거나, 숫자 1~5 뒤 Enter. 자신은 지목할 수 없습니다.";
+                if (Cursor.lockState == CursorLockMode.Locked) line = "숫자 키로 고르고 Enter  ·  자신은 지목할 수 없습니다.";
             }
             Panel(new Rect(w * 0.5f - headHalf, headTop, headHalf * 2f, 60), Ink);
             GUI.Label(new Rect(w * 0.5f - headHalf + 10, headTop + 2, headHalf * 2f - 20, 30), timed ? head + "   " + Clock(game.SecondsLeft) : head, title);

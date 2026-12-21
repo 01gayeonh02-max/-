@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>흐릿한 기억 — 게임 기획안</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; color: #26221f; font-size: 10.1pt; line-height: 1.66; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; padding: 9mm 15mm 0 15mm; position: relative; page-break-after: always; overflow: hidden; }
+  .page:last-child { page-break-after: auto; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.6px solid #26221f; padding-bottom: 2.2mm; font-size: 8.6pt; }
+  .top .l b { color: #8c3b2a; font-weight: 700; margin-right: 9mm; }
+  .top .l span { color: #6a635d; }
+  .top .r { font-weight: 700; }
+  .top .r span { margin-left: 3mm; }
+  .foot { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; border-top: 1px solid #b9b1a6; padding-top: 2.4mm; display: flex; justify-content: space-between; font-size: 8.2pt; color: #5d5650; }
+  .foot i { font-style: normal; margin: 0 2.6mm; color: #9a9289; }
+  h1 { font-family: "Noto Serif KR", "Batang", serif; font-weight: 300; font-size: 40pt; letter-spacing: 0.06em; margin: 4mm 0 2mm; line-height: 1.2; display: flex; justify-content: space-between; align-items: flex-end; }
+  h1 small { font-family: "Noto Serif", "Times New Roman", serif; font-size: 15pt; color: #8c3b2a; letter-spacing: 0; padding-bottom: 2.5mm; }
+  h2 { font-size: 19pt; font-weight: 700; margin: 5mm 0 1.5mm; line-height: 1.3; }
+  h2 em { font-family: "Noto Serif", "Times New Roman", serif; font-style: normal; font-weight: 400; color: #8c3b2a; margin-right: 4.5mm; font-size: 20pt; }
+  h3 { font-size: 11.6pt; color: #8c3b2a; font-weight: 700; margin: 4mm 0 1.2mm; }
+  h4 { font-size: 10.6pt; color: #8c3b2a; font-weight: 700; margin: 0 0 0.6mm; }
+  p { margin: 0 0 1.5mm; }
+  .hero { width: 100%; height: 50mm; object-fit: cover; display: block; }
+  .cap { display: flex; justify-content: space-between; font-size: 8.2pt; color: #5d5650; margin-top: 1.2mm; }
+  table { width: 100%; border-collapse: collapse; }
+  .info { border-top: 1.6px solid #26221f; margin-top: 3mm; }
+  .info td { border-bottom: 1px solid #c9c2b8; padding: 1.7mm 3.5mm; font-size: 9.6pt; }
+  .info td.k { background: #f3eee7; font-weight: 700; width: 29mm; white-space: nowrap; }
+  .steps { border-top: 1.6px solid #26221f; }
+  .steps th { background: #f3eee7; text-align: left; font-size: 9.4pt; padding: 1.7mm 3.5mm; border-bottom: 1px solid #c9c2b8; }
+  .steps td { border-bottom: 1px solid #c9c2b8; padding: 1.25mm 3.5mm; font-size: 9.3pt; vertical-align: top; }
+  .steps td:first-child { font-weight: 700; white-space: nowrap; width: 27mm; }
+  .steps td:last-child, .steps th:last-child { text-align: right; white-space: nowrap; }
+  .two { display: flex; gap: 5mm; }
+  .two > div { flex: 1; min-width: 0; }
+  .three { display: flex; gap: 4mm; }
+  .three > div { flex: 1; min-width: 0; }
+  img.shot { width: 100%; display: block; object-fit: cover; }
+  .sub { font-size: 9.2pt; color: #4d4741; line-height: 1.6; }
+  .quote { font-family: "Noto Serif KR", "Batang", serif; font-size: 13.5pt; letter-spacing: 0.12em; }
+  .ex td { padding: 0.7mm 0; font-size: 10.2pt; }
+  .ex td.k { color: #8c3b2a; font-weight: 700; width: 26mm; padding-left: 2mm; }
+  .ex td.g { color: #6a635d; font-weight: 700; width: 26mm; font-size: 9.4pt; }
+  .rule { border-top: 1px solid #b9b1a6; margin-top: 4mm; padding-top: 3mm; }
+  .plan td { border-bottom: 1px solid #c9b9a4; padding: 2.4mm 0; vertical-align: top; font-size: 9.9pt; line-height: 1.68; }
+  .plan td.k { color: #8c3b2a; font-weight: 700; width: 36mm; }
+  .plan tr:last-child td { border-bottom: none; }
+  .keys td { padding: 0.9mm 3mm 0.9mm 0; font-size: 9.4pt; border-bottom: 1px solid #ddd6cc; }
+  .keys td.k { font-weight: 700; white-space: nowrap; width: 25mm; }
+  .tag { display: inline-block; font-size: 7.8pt; font-weight: 700; color: #fff; background: #8c3b2a; padding: 0 1.8mm; border-radius: 2px; margin-left: 2mm; vertical-align: 1px; line-height: 1.7; }
+  ul { margin: 0; padding-left: 4.4mm; }
+  li { margin-bottom: 0.7mm; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="page">
+  <div class="top"><div class="l"><b>게임 기획안</b></div><div class="r">팀명<span>셋업</span></div></div>
+  <h1>흐릿한 기억 <small>BlurryMemory</small></h1>
+  <img class="hero" src="img/hero.jpg" alt="">
+  <div class="cap"><span>안마당에서 마을 놀이마당으로 나가는 대문 · 다가가면 열린다</span><span>게임 내 화면 (2026. 12. 21. 빌드)</span></div>
+
+  <h2><em>01</em>게임 개요</h2>
+  <p>북촌의 한 마당에 모인 사람들 가운데 한 명만 빼고 모두 같은 장면을 기억한다. 그 한 명에게는 그날의 단편만 남아 있다.<br>
+  각자 골목에서 가져온 물건과 그 물건을 고른 이유를 단서 삼아, 온전한 기억이 없는 라이어를 찾아낸다.</p>
+
+  <table class="info">
+    <tr><td class="k">장르</td><td>1인칭 멀티플레이 추리</td><td class="k">플랫폼 / 엔진</td><td>PC (Windows · macOS) / Unity 6</td></tr>
+    <tr><td class="k">인원</td><td>2~5명 (라이어 1명 + 나머지 시민)</td><td class="k">플레이 시간</td><td>한 판 약 6분</td></tr>
+    <tr><td class="k">배경</td><td>일제강점기 경성의 북촌 골목</td><td class="k">진행 방식</td><td>탐색 · 음성 토의 · 비밀 투표</td></tr>
+    <tr><td class="k">접속</td><td colspan="3">방장이 방을 만들면 나오는 <b>여섯 글자 참가 코드</b>로 각자 집에서 들어온다 (설치·공유기 설정 없음)</td></tr>
+  </table>
+
+  <h3>기획 의도</h3>
+  <p>라이어 게임에서 마지막에 말하는 사람은 앞선 사람들의 설명을 듣고 답을 준비할 수 있다. 이 순서의 이점을 줄이기 위해 모두가 첫 발언 전에 물건을 하나씩 골라 마당에 내려놓도록 했다. 앞사람의 말을 듣고 설명을 고칠 수는 있어도, 이미 공개한 물건은 바꿀 수 없다.</p>
+
+  <h3>플레이 예시</h3>
+  <table class="ex">
+    <tr><td class="g">시민 지령</td><td class="quote">‘새벽에 몰래 집을 떠나던 날’</td></tr>
+    <tr><td class="k">짚신</td><td><b>“대문을 나서고 나면 한참을 걸어야 하잖아요.”</b></td></tr>
+    <tr><td class="k">보따리</td><td><b>“다 챙길 시간이 없어서 손에 잡히는 것만 쌌어요.”</b></td></tr>
+  </table>
+  <p style="margin-top:1.5mm">두 사람 모두 시민일 수 있다. 한 사람은 떠난 뒤의 길을, 다른 사람은 떠나기 직전의 방을 떠올렸다. “식구들이 깨기 전에 나가야 했잖아요”라고 덧붙이면 의심은 덜겠지만, 라이어도 떠난 시각을 짐작할 수 있다.</p>
+
+  <div class="rule" style="margin-top:3mm;padding-top:2mm"><table class="ex"><tr><td class="k" style="padding-left:0">주요 이용자</td><td>친구들과 짧은 판을 여러 번 즐기며, 서로의 말과 행동에서 허점을 찾는 추리 게임을 좋아하는 사람</td></tr></table></div>
+  <div class="foot"><span>흐릿한 기억<i>/</i>셋업</span><span>01<i>/</i>05</span></div>
+</section>
+
+<!-- 2 -->
+<section class="page">
+  <div class="top"><div class="l"><b>게임 기획안</b><span>흐릿한 기억</span></div><div class="r">팀명<span>셋업</span></div></div>
+  <h2><em>02</em>게임 시스템</h2>
+
+  <h3>방 만들기와 참가 <span class="tag">추가</span></h3>
+  <p>첫 화면에서 방장이 방 이름과 인원(2~5명)을 정해 방을 만들면 화면 위에 여섯 글자 참가 코드가 뜬다. 다른 사람은 그 코드만 적으면 각자 집에서 들어온다. 다 모일 때까지는 자유 시간이어서 마을을 돌아다닐 수 있고, 둘 이상 모이면 <b>방장이 Enter</b>로 시작한다. 판이 도는 동안에는 새로 들어올 수 없다.</p>
+  <div class="two" style="margin-top:2mm">
+    <div><img class="shot" style="height:40mm" src="img/first.jpg" alt=""><div class="cap"><span>첫 화면 · 방 만들기와 참가 코드 입력</span></div></div>
+    <div><img class="shot" style="height:40mm" src="img/wait.jpg" alt=""><div class="cap"><span>대기 화면 · 위 띠에 참가 코드와 인원</span></div></div>
+  </div>
+
+  <h3>역할과 두루마리</h3>
+  <div class="two">
+    <div style="flex:0 0 64mm"><img class="shot" style="height:44mm" src="img/scroll.jpg" alt=""><div class="cap"><span>시민이 받은 두루마리</span></div></div>
+    <div>
+      <p>카운트다운이 끝나면 자기 멍석으로 두루마리가 내려온다. 두 손으로 펼쳐 자기 역할을 확인하고, 말아서 허리춤에 넣는다. 다른 사람의 글은 볼 수 없고, 탐색 중에도 Tab 키로 다시 펼칠 수 있다.</p>
+      <h4 style="margin-top:2.5mm">시민</h4>
+      <p class="sub">‘나룻배를 기다리던 강가’ 같은 장면을 지령으로 받는다. 그 장면에 어울리는 물건을 하나 고르고, 다른 사람의 설명을 들으며 라이어를 가려낸다.</p>
+      <h4 style="margin-top:2mm">라이어 1명</h4>
+      <p class="sub">장면 대신 단편적인 기억 조각만 받는다. 다른 사람이 어디로 향하는지 살피고, 자신이 고른 물건이 그 장면에 어울리는 이유를 둘러댄다.</p>
+    </div>
+  </div>
+
+  <h3>한 판의 진행 방식</h3>
+  <table class="steps">
+    <tr><th>단계</th><th>플레이 내용</th><th>제한 시간</th></tr>
+    <tr><td>자유 시간</td><td>참가 코드로 모여 마을을 둘러본다. 방장이 Enter로 시작한다.</td><td>시작 전 5초</td></tr>
+    <tr><td>물건 찾기</td><td>가게와 집을 둘러보고 물건 가까이에서 F키를 눌러 하나만 집는다.</td><td>120초</td></tr>
+    <tr><td>복귀 및 공개</td><td>자기 멍석에서 F키로 물건을 내놓는다. 모두의 물건을 한꺼번에 공개한다.</td><td>복귀 20초 · 공개 8초</td></tr>
+    <tr><td>개인 발언</td><td>정해진 순서에 따라 T키를 누른 채 물건을 고른 이유를 말한다.</td><td>1인당 15초</td></tr>
+    <tr><td>자유 토의</td><td>골목에서 본 행동과 발언을 대조한다. 모두 동의하면 일찍 끝낸다.</td><td>90초</td></tr>
+    <tr><td>비밀 투표</td><td>라이어라고 생각하는 사람 한 명에게 투표한다.</td><td>20초</td></tr>
+    <tr><td>마지막 추측</td><td>지목된 라이어가 후보 목록에서 시민들이 받은 지령 하나를 고른다.</td><td>20초</td></tr>
+  </table>
+
+  <div class="two" style="margin-top:3mm">
+    <div><h4>시민 승리</h4><p class="sub">투표에서 지목된 라이어가 엉뚱한 지령을 고르거나 20초 안에 답하지 못하면 시민이 이긴다.</p></div>
+    <div><h4>라이어 승리</h4><p class="sub">투표에서 지목을 피하면 바로 이긴다. 정체가 드러나도 마지막에 시민의 지령을 맞히면 승부를 뒤집을 수 있다.</p></div>
+  </div>
+  <div class="foot"><span>흐릿한 기억<i>/</i>셋업</span><span>02<i>/</i>05</span></div>
+</section>
+
+<!-- 3 -->
+<section class="page">
+  <div class="top"><div class="l"><b>게임 기획안</b><span>흐릿한 기억</span></div><div class="r">팀명<span>셋업</span></div></div>
+  <h2><em>03</em>화면 안내와 조작</h2>
+  <p>처음 하는 사람이 “지금 뭘 해야 하지?”에서 멈추지 않도록 화면을 다시 짰다. 평소에는 세 가지만 보인다. 위 가운데의 단계 띠, 왼쪽 위의 ‘지금 할 일’, 아래 가운데의 한 줄 안내. 방 정보와 조작법, 방 나가기는 Esc를 눌렀을 때만 뜬다.</p>
+
+  <h3>카운트다운과 ‘지금 할 일’ <span class="tag">추가</span></h3>
+  <div class="two">
+    <div><img class="shot" style="height:46mm" src="img/count.jpg" alt=""><div class="cap"><span>시작 전 5초 · 가운데 큰 숫자와 소리</span></div></div>
+    <div><img class="shot" style="height:46mm" src="img/collect.jpg" alt=""><div class="cap"><span>물건 찾기 · 왼쪽 위에 할 일이 순서대로</span></div></div>
+  </div>
+  <p style="margin-top:2.5mm">시작 전 5초와, 시간 제한이 있는 단계의 마지막 10초는 화면 가운데에서 크게 센다. 단계가 바뀔 때마다 “물건 찾기 시작!”처럼 한 번 크게 알린다. ‘지금 할 일’ 카드는 단계마다 해야 할 일을 순서대로 보여 주고, 끝낸 줄에는 ✓가 붙는다.</p>
+
+  <div class="two" style="margin-top:3mm">
+    <div style="flex:0 0 96mm"><img class="shot" style="height:49mm" src="img/vote.jpg" alt=""><div class="cap"><span>비밀 투표 · 모인 사람만큼만 자리와 버튼이 보인다</span></div></div>
+    <div>
+      <h4>인원에 맞춰 바뀌는 규칙</h4>
+      <p class="sub">다섯이 다 차지 않아도 시작할 수 있다. 빈 자리는 규칙에서 빠진다. 라이어는 모인 사람 가운데에서 뽑고, 발언 순서는 빈 자리를 건너뛰며, 투표 버튼도 모인 사람만큼만 나온다.</p>
+      <h4 style="margin-top:2.5mm">주울 수 있는 물건 표시</h4>
+      <p class="sub">물건 찾기 단계에서는 시선 앞 7m 안의 주울 수 있는 물건 하나가 은은히 빛나고 이름이 뜬다. 다가가기 전에도 무엇이 있는지 알 수 있다.</p>
+    </div>
+  </div>
+
+  <h3>조작과 소통</h3>
+  <div class="two">
+    <div>
+      <table class="keys">
+        <tr><td class="k">W A S D</td><td>이동 (Shift 달리기 · Ctrl 천천히)</td></tr>
+        <tr><td class="k">Space · C</td><td>점프 · 앉기</td></tr>
+        <tr><td class="k">V</td><td>1인칭 ↔ 3인칭</td></tr>
+        <tr><td class="k">Alt + 마우스</td><td>몸은 그대로 두고 둘러보기</td></tr>
+        <tr><td class="k">F · G</td><td>줍기·내놓기·놀잇감 · 내려놓기</td></tr>
+        <tr><td class="k">E</td><td>전차 타고 내리기</td></tr>
+      </table>
+    </div>
+    <div>
+      <table class="keys">
+        <tr><td class="k">Tab</td><td>두루마리 다시 보기</td></tr>
+        <tr><td class="k">T</td><td>누르고 있는 동안 음성으로 말하기</td></tr>
+        <tr><td class="k">Y</td><td>글 채팅 (Enter 보내기)</td></tr>
+        <tr><td class="k">` (Esc 아래)</td><td>누르고 있으면 감정 표현 12가지 휠</td></tr>
+        <tr><td class="k">N</td><td>마을 놀이 수첩</td></tr>
+        <tr><td class="k">Esc</td><td>방 정보 · 조작법 · 방 나가기</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="sub" style="margin-top:2.5mm">이동 키는 많은 사람이 익숙한 배틀그라운드 기본 배치를 따랐다. 몸은 사람형 캐릭터로 바꿔 걷기·달리기·감정 표현 동작을 넣었고, 3인칭에서는 서로의 손짓이 보인다. 말하기 어려운 자리에서는 글 채팅으로 토의에 참여할 수 있으며, 결과 화면에서는 이긴 쪽이 저절로 춤춘다.</p>
+  <div class="foot"><span>흐릿한 기억<i>/</i>셋업</span><span>03<i>/</i>05</span></div>
+</section>
+
+<!-- 4 -->
+<section class="page">
+  <div class="top"><div class="l"><b>게임 기획안</b><span>흐릿한 기억</span></div><div class="r">팀명<span>셋업</span></div></div>
+  <h2><em>04</em>북촌의 공간과 콘텐츠</h2>
+  <p>양복점과 인쇄소, 제과점은 직접 문을 열고 들어갈 수 있다. 가게마다 진열된 물건이 달라 누구를 어디서 봤는지도 단서가 된다. “제과점에 안 갔다고요? 아까 화덕 앞에서 저랑 마주쳤잖아요.”</p>
+  <div class="three" style="margin-top:2mm">
+    <div><img class="shot" style="height:32mm" src="img/tailor.jpg" alt=""><h4 style="margin-top:1.5mm">양복점</h4><div class="sub">원단 선반과 재단대</div></div>
+    <div><img class="shot" style="height:32mm" src="img/print.jpg" alt=""><h4 style="margin-top:1.5mm">인쇄소</h4><div class="sub">활자 서랍장과 작업대</div></div>
+    <div><img class="shot" style="height:32mm" src="img/bakery.jpg" alt=""><h4 style="margin-top:1.5mm">제과점</h4><div class="sub">화덕 앞에 놓인 빵과 진열대</div></div>
+  </div>
+
+  <h3>이동과 시간의 흐름</h3>
+  <p>전차는 골목을 왕복하며 세 정류장에 선다. 정류장에서 E키로 타고 다음 정류장에서 같은 키로 내린다. 한 판이 진행되는 동안 아침 햇빛은 서서히 노을빛으로 바뀌고, 마지막 투표 때도 골목이 보이도록 노을에서 멈춘다. 닫힌 문은 이제 몸으로 뚫고 지나갈 수 없다. 다가가면 먼저 열리고, 열린 뒤에 지나간다.</p>
+
+  <h3>마을 어귀와 놀이마당 <span class="tag">추가</span></h3>
+  <p>안마당 북쪽 대문을 나서면 그 시절에 있을 법한 마을이 이어진다. 장승과 솟대가 선 어귀, 당산나무 공터, 초가 부엌 마당, 텃밭, 개울가 방앗간. 그곳에 놀잇감 27종이 놓여 있어 판 사이의 자유 시간에 함께 논다. 그네·널뛰기·투호·줄다리기·제기·팽이·연, 떡메와 아궁이, 우물과 물레방아, 즉석 사진을 찍어 주는 사진사까지. 이 놀이들은 승패와 무관하다.</p>
+  <div class="three" style="margin-top:2mm">
+    <div><img class="shot" style="height:34mm" src="img/gate.jpg" alt=""><div class="cap"><span>마을로 나가는 대문</span></div></div>
+    <div><img class="shot" style="height:34mm" src="img/swing.jpg" alt=""><div class="cap"><span>당산나무 공터 · 그네와 북</span></div></div>
+    <div><img class="shot" style="height:34mm" src="img/kitchen.jpg" alt=""><div class="cap"><span>부엌 마당 · 아궁이와 떡메 자리</span></div></div>
+  </div>
+
+  <h3>마을 놀이 수첩 <span class="tag">추가</span></h3>
+  <div class="two">
+    <div style="flex:0 0 104mm"><img class="shot" style="height:36mm" src="img/book.jpg" alt=""><div class="cap"><span>N 키 · 놀이마다 도장 ○ 과 별 ★</span></div></div>
+    <div>
+      <p class="sub">놀잇감이 ‘한 번 눌러 보면 끝’이어서 다시 만질 까닭이 없다는 지적을 받았다. 그래서 두 단계 목표를 붙였다. 처음 해 보면 도장, 적힌 목표까지 해내면 별이다. ‘둘이서 물 긷기’, ‘둘이 떡 3개 치기’, ‘셋이 고무줄 뛰기’처럼 혼자서는 딸 수 없는 별이 있어 사람을 불러야 하고, 받으면 채팅 줄로 모두에게 알려진다.</p>
+    </div>
+  </div>
+  <div class="foot"><span>흐릿한 기억<i>/</i>셋업</span><span>04<i>/</i>05</span></div>
+</section>
+
+<!-- 5 -->
+<section class="page">
+  <div class="top"><div class="l"><b>게임 기획안</b><span>흐릿한 기억</span></div><div class="r">팀명<span>셋업</span></div></div>
+  <h2><em>05</em>프로토타입 구현 현황 및 개발 계획</h2>
+
+  <h3>지난 기획안 이후 달라진 것</h3>
+  <table class="steps">
+    <tr><th>항목</th><th>이전</th><th>지금</th></tr>
+    <tr><td>접속</td><td>한 PC 또는 같은 공유기 안에서만</td><td>참가 코드로 각자 집에서</td></tr>
+    <tr><td>인원과 시작</td><td>다섯이 차면 저절로 시작</td><td>2~5명, 방장이 Enter로 시작</td></tr>
+    <tr><td>플랫폼</td><td>Windows</td><td>Windows · macOS</td></tr>
+    <tr><td>화면</td><td>대기 중·방 나가기 등이 늘 떠 있음</td><td>단계 띠 · 지금 할 일 · 한 줄 안내</td></tr>
+    <tr><td>진행 안내</td><td>위 띠의 작은 시계</td><td>큰 카운트다운과 단계 알림</td></tr>
+    <tr><td>문</td><td>닫힌 문을 그대로 통과</td><td>열려야 지나감 · 마을 대문 개통</td></tr>
+    <tr><td>자유 시간</td><td>기다리기만 함</td><td>마을 놀잇감 27종 · 놀이 수첩</td></tr>
+    <tr><td>소통</td><td>음성만</td><td>음성 · 글 채팅 · 감정 표현 12종</td></tr>
+  </table>
+
+  <table class="plan" style="margin-top:5mm">
+    <tr><td class="k">구현 현황</td><td>방 만들기부터 역할 배정, 수집, 토의, 투표, 마지막 추측, 승패 판정까지 한 판이 끝까지 돈다. 규칙 판정은 모두 방장 쪽에서 하고, 역할과 지령은 해당 자리에만 보낸다. 참가 코드 접속은 Unity의 중계 서비스(Relay)를 쓴다.</td></tr>
+    <tr><td class="k">확인한 것</td><td>한 PC에서 방장과 참가자 창 여럿을 띄워 참가 코드 입장, 틀린 코드 거절, 방 이름 확인, 방장 시작, 진행 중 난입 거절을 확인했다. 마당에서 대문을 지나 마을까지 걸어서 닿는 것도 확인했다.</td></tr>
+    <tr><td class="k">아직 못 한 것</td><td>서로 다른 집의 PC끼리 접속해 보는 것, 맥에서 실제로 실행해 보는 것, 다섯 명이 음성으로 한 판을 끝까지 해 보는 것. 맥용은 서명되지 않은 앱이어서 처음 열 때 보안 설정에서 한 번 허용해야 한다.</td></tr>
+    <tr><td class="k">검증 계획</td><td>참가자 다섯 명이 각자 집에서 음성으로 세 판을 진행한다. 누가 누구를 따라갔는지, 그 목격담이 토의에 나왔는지, 투표와 마지막 추측은 어떻게 끝났는지 기록한다. 물건을 고른 뒤 지루했던 순간과 처음 조작할 때 막혔던 부분도 묻는다.</td></tr>
+    <tr><td class="k">지령 난이도</td><td>시민들이 매번 같은 물건을 고르면 지령의 범위를 넓힌다. 반대로 아무 물건에나 이유를 붙일 수 있으면 장면을 더 구체화한다. 마지막 추측을 의식해 시민들이 말을 아끼는지도 발언 내용과 추측 결과를 함께 보며 확인한다.</td></tr>
+    <tr><td class="k">남은 고민</td><td>거짓을 가려내는 재미만으로는 심심하다는 의견이 있었다. 마지막의 급박한 결정이 얕게 느껴진다는 지적, 3D로 만들어야 하는 까닭이 분명한지, 재미 요소를 일상에서 찾아볼 것이라는 조언을 받았다. 방향은 아직 정하지 않았고, 위 검증에서 나온 기록을 보고 정한다.</td></tr>
+    <tr><td class="k">공간 보완</td><td>잔디와 들꽃은 코드로 심어 보았으나 보기에 좋지 않아 뺐다. 제대로 된 모형으로 다시 넣는다. 다섯 명이 같은 모양인 캐릭터는 자리 색만 다른 임시 모형이며 교체할 예정이다.</td></tr>
+  </table>
+  <div class="foot"><span>흐릿한 기억<i>/</i>셋업</span><span>05<i>/</i>05</span></div>
+</section>
+
+</body>
+</html>
