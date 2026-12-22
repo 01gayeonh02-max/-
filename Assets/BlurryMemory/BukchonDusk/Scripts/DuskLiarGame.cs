@@ -145,6 +145,7 @@ namespace BlurryMemory
         internal const string MsgVoiceUp = "Dusk.VoiceUp", MsgVoiceDown = "Dusk.VoiceDown";
         const string MsgEmote = "Dusk.Emote";
         const string MsgChatUp = "Dusk.ChatUp", MsgChat = "Dusk.Chat";      // 글 채팅: 자리 → 호스트, 호스트 → 다섯 자리
+        internal const string MsgBlastUp = "Dusk.BlastUp", MsgBlast = "Dusk.Blast";      // 딱총·지팡이: 자리 → 호스트, 호스트 → 다섯 자리
         internal const string MsgToyUp = "Dusk.ToyUp", MsgToy = "Dusk.Toy"; // 놀잇감: 자리 → 호스트, 호스트 → 다섯 자리
 
         public static DuskLiarGame Current { get; private set; }
@@ -286,6 +287,8 @@ namespace BlurryMemory
             if (GetComponent<DuskChat>() == null) gameObject.AddComponent<DuskChat>();
             if (GetComponent<DuskToys>() == null) gameObject.AddComponent<DuskToys>();
             if (GetComponent<DuskStamps>() == null) gameObject.AddComponent<DuskStamps>();
+            if (GetComponent<DuskBlasters>() == null) gameObject.AddComponent<DuskBlasters>();
+            if (GetComponent<DuskPalette>() == null) gameObject.AddComponent<DuskPalette>();
         }
 
         void Start()
@@ -534,8 +537,8 @@ namespace BlurryMemory
         public bool CanReach(Vector3 feet, Vector3 item, float slack = 0f)
         {
             if (Flat(feet, item) > PickRange + slack || Mathf.Abs(feet.y - item.y) > 2.2f) return false;
-            int room = HouseAt(item);                                   // objects are indoors only
-            if (room < 0 || HouseAt(feet) != room) return false;       // and the taker has walked into that room
+            int room = HouseAt(item);                                   // 물건은 집 안에 놓인다. 맞아서 길에 떨어진 것은 길에서 줍는다
+            if (HouseAt(feet) != room) return false;                    // 같은 방(또는 둘 다 바깥)에 있어야 한다
             return ClearReach(feet, item);
         }
 
@@ -921,6 +924,8 @@ namespace BlurryMemory
                 registered.RegisterNamedMessageHandler(MsgChat, (sender, reader) => Dispatch(MsgChat, sender, reader));
                 registered.RegisterNamedMessageHandler(MsgToyUp, (sender, reader) => Dispatch(MsgToyUp, sender, reader));
                 registered.RegisterNamedMessageHandler(MsgToy, (sender, reader) => Dispatch(MsgToy, sender, reader));
+            registered.RegisterNamedMessageHandler(MsgBlastUp, (sender, reader) => Dispatch(MsgBlastUp, sender, reader));
+            registered.RegisterNamedMessageHandler(MsgBlast, (sender, reader) => Dispatch(MsgBlast, sender, reader));
             }
             if (m.IsServer) ServerTick();
         }
@@ -961,6 +966,8 @@ namespace BlurryMemory
                 case MsgChat: if (fromServer) ApplyChat(reader); break;
                 case MsgToyUp: if (manager.IsServer) GetComponent<DuskToys>().ServerReceive(ServerSeatOf(sender), reader); break;
                 case MsgToy: if (fromServer) GetComponent<DuskToys>().ClientReceive(reader); break;
+                case MsgBlastUp: if (manager.IsServer) GetComponent<DuskBlasters>().ServerReceive(ServerSeatOf(sender), reader); break;
+                case MsgBlast: if (fromServer) GetComponent<DuskBlasters>().ClientReceive(reader); break;
             }
         }
 
@@ -1393,6 +1400,29 @@ namespace BlurryMemory
                 int j = rng.Next(i + 1);
                 (list[i], list[j]) = (list[j], list[i]);
             }
+        }
+
+        /// <summary>이 화면이 방장(판정하는 쪽)인가.</summary>
+        public bool IsServerRunning => manager != null && manager.IsListening && manager.IsServer && serverStarted;
+        /// <summary>손 닿는 곳에 주울 수 있는 물건이 있으면 그 번호(없으면 -1). 물건 찾기 때만.</summary>
+        public int NearestPickable() => Phase == DuskPhase.Collect && LocalSeat >= 0 && LocalHeldItem < 0 && !LocalSubmitted ? FindPickTarget() : -1;
+
+        /// <summary>호스트: 딱총·지팡이에 맞은 자리가 물건을 들고 있으면 그 자리에 떨어뜨린다(물건 찾기·복귀 때만). 누구나 주워 갈 수 있다.</summary>
+        internal bool ServerKnockItem(int seat, Vector3 toward)
+        {
+            if (sPhase != DuskPhase.Collect && sPhase != DuskPhase.Return) return false;
+            int held = ServerHeld(seat);
+            if (held < 0 || seat < 0 || seat >= SeatCount || !sSeats[seat].Occupied) return false;
+            var body = PlayerOf(sSeats[seat].client);
+            if (body == null) return false;
+            toward.y = 0f;
+            Vector3 at = body.transform.position, point = at + (toward.sqrMagnitude > 0.001f ? toward.normalized : Vector3.forward) * 0.9f;
+            if (!ClearReach(at, new Vector3(point.x, at.y, point.z))) point = at;      // 벽 너머로는 안 떨어진다
+            point.y = at.y + 0.012f;
+            sItems[held].holder = None;
+            sItems[held].position = point;
+            dirty = true;
+            return true;
         }
 
         int ServerHeld(int seat)

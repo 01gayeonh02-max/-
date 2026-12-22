@@ -46,6 +46,19 @@ namespace BlurryMemory
         public bool Carried { get; set; }
         /// <summary>Takes away whatever speed the owner has (after being moved aside or set down somewhere).</summary>
         public void StopDead() { planar = Vector3.zero; fallSpeed = 0f; IsRunning = false; }
+        float floatUntil;
+        /// <summary>맞아서 밀려난다(딱총): 옆으로 push, 위로 up(m/s). 공중에서는 속도가 천천히 줄어 멀리 간다.</summary>
+        public void Knock(Vector3 push, float up)
+        {
+            push.y = 0f;
+            planar += push;
+            fallSpeed = Mathf.Max(fallSpeed, up);
+            sinceGround = 9f;
+            if (Crouched) SetCrouch(false);
+        }
+        /// <summary>잠깐 공중에 둥실 뜬다(요술 지팡이). 그동안 떨어지지 않고 천천히 떠오른다.</summary>
+        public void Levitate(float seconds) { floatUntil = Time.time + seconds; }
+        public bool Floating => Time.time < floatUntil;
         /// <summary>Horizontal speed the owner is moving at, metres per second.</summary>
         public float PlanarSpeed => planar.magnitude;
         /// <summary>True while Shift is turning this owner's walk into a run.</summary>
@@ -216,7 +229,8 @@ namespace BlurryMemory
                     sinceGround = 9f;
                 }
             }
-            fallSpeed = Mathf.Max(-28f, fallSpeed-Gravity*dt);
+            if (Time.time < floatUntil) fallSpeed = Mathf.MoveTowards(fallSpeed, floatUntil - Time.time > 0.5f ? 0.9f : 0f, 14f * dt);      // 둥실: 떨어지지 않는다
+            else fallSpeed = Mathf.Max(-28f, fallSpeed-Gravity*dt);
             Vector3 before = transform.position;
             capsule.Move((planar+Vector3.up*fallSpeed)*dt);
             if (dt > 0f && !Held)

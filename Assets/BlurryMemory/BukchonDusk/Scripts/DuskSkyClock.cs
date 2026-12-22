@@ -21,23 +21,27 @@ namespace BlurryMemory
         [Range(0.2f, 0.8f)] public float dayAt = 0.42f;
         [Tooltip("Seconds for the morning to come back when the room returns to waiting or a rematch starts.")]
         public float returnSeconds = 2.5f;
+        [Tooltip("판의 끝이 씬에 지어 둔 어두운 해 질 녘 쪽으로 얼마나 가는가(1 = 끝까지). 2026-12-22 가연: 하늘이 어두워 우울하다 → 금빛 노을에서 멈춘다.")]
+        [Range(0.2f, 1f)] public float duskCap = 0.3f;
+        [Tooltip("자유 시간(대기)에 보이는 때. 0 아침 .. dayAt 한낮.")]
+        [Range(0f, 1f)] public float freeTimeAt = 0.37f;
 
         [Header("Bright morning (relative to the built sunset where marked x)")]
-        public Color morningSkyTint = new(0.47f, 0.54f, 0.66f, 0.5f);
-        public float morningSkyExposureX = 1.45f;
+        public Color morningSkyTint = new(0.34f, 0.52f, 0.88f, 0.5f);
+        public float morningSkyExposureX = 1.05f;
         public Color morningSun = new(1.0f, 0.93f, 0.82f);
         public float morningSunIntensityX = 1.2f, morningSunHeightX = 2.6f;
-        public Color morningAmbientSky = new(0.58f, 0.68f, 0.84f), morningAmbientEquator = new(0.60f, 0.62f, 0.64f), morningAmbientGround = new(0.25f, 0.23f, 0.22f);
+        public Color morningAmbientSky = new(0.58f, 0.68f, 0.84f), morningAmbientEquator = new(0.60f, 0.62f, 0.64f), morningAmbientGround = new(0.38f, 0.34f, 0.29f);
         public Color morningFog = new(0.74f, 0.80f, 0.86f);
         public float morningFogDensityX = 0.7f, morningLampX = 0.6f, morningReflectionX = 1.15f;
 
         [Header("Full day")]
-        public Color daySkyTint = new(0.52f, 0.56f, 0.62f, 0.5f);
-        public float daySkyExposureX = 1.6f;
+        public Color daySkyTint = new(0.30f, 0.50f, 0.92f, 0.5f);
+        public float daySkyExposureX = 1.10f;
         public Color daySun = new(1.0f, 0.97f, 0.91f);
         public float daySunIntensityX = 1.45f, daySunHeightX = 4.6f;
-        public Color dayAmbientSky = new(0.62f, 0.71f, 0.86f), dayAmbientEquator = new(0.64f, 0.65f, 0.65f), dayAmbientGround = new(0.28f, 0.26f, 0.24f);
-        public Color dayFog = new(0.78f, 0.82f, 0.86f);
+        public Color dayAmbientSky = new(0.62f, 0.71f, 0.86f), dayAmbientEquator = new(0.64f, 0.65f, 0.65f), dayAmbientGround = new(0.44f, 0.39f, 0.32f);
+        public Color dayFog = new(0.74f, 0.84f, 0.95f);
         public float dayFogDensityX = 0.55f, dayLampX = 0.5f, dayReflectionX = 1.2f;
         // ---- read by QA
         /// <summary>The host's number (same on every client), 0 morning .. 1 the approved sunset.</summary>
@@ -117,6 +121,7 @@ namespace BlurryMemory
         void OnDestroy()
         {
             if (!captured) return;
+            duskCap = 1f;
             Apply(1f);          // the scene as it was built
             if (RenderSettings.skybox == sky) RenderSettings.skybox = originalSky;
             if (sky != null) Destroy(sky);
@@ -135,7 +140,7 @@ namespace BlurryMemory
         {
             var day = Made(daySkyTint, daySkyExposureX, daySun, daySunIntensityX, daySunHeightX, dayAmbientSky, dayAmbientEquator, dayAmbientGround,
                            dayFog, dayFogDensityX, dayLampX, dayReflectionX);
-            if (p >= dayAt) return Look.Lerp(day, sunset, Mathf.Clamp01((p - dayAt) / (1f - dayAt)));
+            if (p >= dayAt) return Look.Lerp(day, sunset, Mathf.Clamp01((p - dayAt) / (1f - dayAt)) * duskCap);
             var morning = Made(morningSkyTint, morningSkyExposureX, morningSun, morningSunIntensityX, morningSunHeightX, morningAmbientSky,
                                morningAmbientEquator, morningAmbientGround, morningFog, morningFogDensityX, morningLampX, morningReflectionX);
             return Look.Lerp(morning, day, Mathf.Clamp01(p / dayAt));
@@ -143,7 +148,8 @@ namespace BlurryMemory
         void LateUpdate()
         {
             if (!captured) return;
-            float target = Progress;
+            // 자유 시간(판이 돌지 않는 대기)은 밝은 낮이다
+            float target = game != null && !game.SkyRunning && game.Phase == DuskPhase.Waiting ? freeTimeAt : Progress;
             // A round is shown exactly as the host's clock has it; only the way back to the sunset is eased locally.
             bool running = game != null && game.SkyRunning;
             ShownProgress = running || target >= ShownProgress ? target

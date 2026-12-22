@@ -61,7 +61,7 @@ namespace BlurryMemory
                     if (kb.gKey.wasPressedThisFrame && !game.RequestDrop() && game.LocalHeldItem >= 0 && !game.CanDropHere)
                         Say("내려놓기는 집 안에서만 됩니다. 들고 자리로 가서 F로 내놓으세요.");
                     // 배그식: F 는 눈앞의 것과 상호작용. 멍석 위에서는 내놓기, 그 밖에서 주울 것이 있으면 줍기(E 도 그대로 된다)
-                    if (kb.fKey.wasPressedThisFrame && DuskToys.TakesF) { }     // 놀잇감 앞에서는 F 가 놀잇감의 것
+                    if (kb.fKey.wasPressedThisFrame && (DuskToys.TakesF || DuskBlasters.TakesF)) { }     // 놀잇감 앞에서는 F 가 놀잇감의 것
                     else if (kb.fKey.wasPressedThisFrame && !game.LocalOnSeat && game.LocalHeldItem < 0 && target >= 0) PressPick();
                     else if (kb.fKey.wasPressedThisFrame && !game.RequestSubmit() && !game.LocalSubmitted && !game.LocalOnSeat)
                         Say("내놓기는 자기 멍석 위에서만 됩니다.  " + SeatWay());
