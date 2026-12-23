@@ -48,6 +48,11 @@
 - **색(`DuskPalette.cs`, `DuskSkyClock`)**: "어두운 하늘과 흙빛이 우울하다"(가연). 자유 시간은 파란 낮 하늘(`freeTimeAt`), 판의 끝도 씬에 지어 둔 어두운 해 질 녘까지 가지 않고 30%만 간다(`duskCap`). 낮·아침 하늘 색을 파랗게(`daySkyTint`·`morningSkyTint`, 노출은 낮춤: 올리면 하얗게 날아간다). 땅(Earth)은 색만 곱한 사본 재질로 밝은 모래빛(`earthTint`), 화면 전체에 채도 +12·노출 +0.10 볼륨을 얹는다. 씬과 재질 자산은 그대로다. 비교 사진 `Docs/show/colour-1222-*.png`.
 - 화면을 찍다가 고친 것(12-21): 참가 코드가 위 띠에서 잘림, Esc 창 글자 겹침, 방을 나가면 오류 문구, 투표 안내 넘침, 놀이 수첩 글자 잘림.
 - 기획안: `Docs/proposal/`(HTML → Edge 인쇄로 PDF). 딱총·지팡이와 새 색은 아직 기획안에 반영하지 않았다.
+## 2026-12-23 맥↔윈도우 접속이 멈춘다는 신고 (아직 원인 미확정)
+- 증상: 참가 코드로 들어가면 방장 화면에는 손님 몸이 보이는데 손님 화면은 "방에 접속하는 중…"에서 멈춘다. 맥 방장+윈도우 손님, 윈도우 방장+맥 손님 둘 다. **윈도우 빌드끼리는 같은 PC에서 중계(참가 코드)로 정상 접속된다**(재현 못 함, 맥이 없어 맥 쪽은 못 돌려 봄).
+- 가려내려고 넣은 것(`BukchonSession`): **빌드 번호 `Build`**(참가자가 "방 이름|빌드"를 보내고 다르면 방장이 거절. 첫 화면 아래·Esc 창에 보인다. **팀 빌드를 새로 만들 때마다 올린다**), 접속 단계 기록(`[DuskSession] …` 이 Player.log 에 남는다), 30초 동안 방 정보를 못 받으면 까닭을 알리고 첫 화면으로 돌아감, 연결은 끝났는데 알림이 빠진 경우 들어가기.
+- 다음에 볼 것: 멈춘 손님과 방장의 Player.log(윈도우 `%USERPROFILE%\AppData\LocalLow\DefaultCompany\BlurryMemory\Player.log`, 맥 `~/Library/Logs/DefaultCompany/BlurryMemory/Player.log`). 씬의 NetworkManager 는 `EnableSceneManagement: 0`, 수송은 `m_ConnectTimeoutMS 1000`·`m_HeartbeatTimeoutMS 500`.
+
 ## 왜 심심한가 (진단)
 1. 분류가 넓어서 12종 중 절반이 어느 지령에나 맞는다 → 라이어가 아무거나 들고 와도 변명이 되고, 시민은 따질 게 없다.
 2. 라이어가 잡혀도 반격이 없다 → 시민이 회의에서 지령을 대놓고 말해도 손해가 없다.

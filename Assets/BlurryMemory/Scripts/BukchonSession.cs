@@ -18,6 +18,11 @@ namespace BlurryMemory
         public const int Capacity = 5;
         public const int MinRoomSize = 2;
         public const ushort Port = 17776;
+        /// <summary>
+        /// 빌드 번호. 방장과 참가자가 다르면 방장이 거절한다(서로 다른 날의 빌드끼리는 주고받는 내용이 달라 접속이 멈출 수 있다).
+        /// **팀에 나눠 줄 빌드를 새로 만들 때마다 올린다.** 첫 화면 아래와 Esc 창에 보인다.
+        /// </summary>
+        public const string Build = "1223a";
         public NetworkManager manager;
         public Camera preview;
         public Texture2D titleCard;
@@ -107,9 +112,11 @@ namespace BlurryMemory
             waiting = "";
             if (error != null)
             {
+                Debug.Log("[DuskSession] 참가 코드를 받지 못함: " + error);
                 if (HostRoom(roomName, size)) HostNote = error + " 주소로 들어오는 방으로 열었습니다.";
                 return;
             }
+            Debug.Log("[DuskSession] 참가 코드 " + code + " (인원 " + size + ")");
             Connect(true, "", "", CleanName(roomName), size, data, code);
         }
 
@@ -158,7 +165,9 @@ namespace BlurryMemory
                 RoomSize = Mathf.Clamp(size, MinRoomSize, Capacity);
             }
             // 참가자는 들어가려는 방 이름을 함께 보낸다(방장이 맞는지 본다)
-            manager.NetworkConfig.ConnectionData = hosting ? System.Array.Empty<byte>() : Encoding.UTF8.GetBytes(roomName);
+            manager.NetworkConfig.ConnectionData = hosting ? System.Array.Empty<byte>() : Encoding.UTF8.GetBytes(roomName + "|" + Build);
+            Debug.Log("[DuskSession] " + (hosting ? "방 열기" : "방 들어가기") + (relay.HasValue ? " · 중계(참가 코드 " + code + ")" : " · 주소 " + address) + " · " + Application.platform + " " + Application.version);
+            connectStarted = Time.realtimeSinceStartup;
             if (hosting ? manager.StartHost() : manager.StartClient()) return true;
             BackToMenu(hosting ? "방을 열지 못했습니다. 포트 " + Port + "을 다른 창이 쓰고 있는지 확인하세요." : "연결을 시작하지 못했습니다. 주소를 확인하세요.");
             return false;
@@ -169,21 +178,29 @@ namespace BlurryMemory
             response.Pending = false;
             string refused = null;
             bool own = request.ClientNetworkId == NetworkManager.ServerClientId;
-            string wanted = request.Payload != null && request.Payload.Length > 0 ? CleanName(Encoding.UTF8.GetString(request.Payload)) : "";
+            // 참가자가 보낸 것: "방 이름|빌드 번호" (옛 빌드는 방 이름만 보낸다)
+            string sent = request.Payload != null && request.Payload.Length > 0 ? Encoding.UTF8.GetString(request.Payload) : "";
+            int bar = sent.LastIndexOf('|');
+            string theirs = bar >= 0 ? sent.Substring(bar + 1) : "";
+            string wanted = CleanName(bar >= 0 ? sent.Substring(0, bar) : sent);
             int seat = 0;
             while (seat < RoomSize && seats.ContainsValue(seat)) seat++;
-            if (!own && wanted.Length > 0 && !string.Equals(wanted, RoomName, System.StringComparison.OrdinalIgnoreCase))
+            if (!own && theirs != Build)
+                refused = "빌드가 서로 다릅니다. 방장은 " + Build + ", 참가자는 " + (theirs.Length > 0 ? theirs : "옛 빌드") + "입니다. 같은 빌드를 받아 주세요.";
+            else if (!own && wanted.Length > 0 && !string.Equals(wanted, RoomName, System.StringComparison.OrdinalIgnoreCase))
                 refused = "방 이름이 다릅니다. 이 주소에 열린 방은 “" + RoomName + "”입니다.";
             else if (seat >= RoomSize) refused = "이 방은 이미 " + RoomSize + "명이 모였습니다.";
             else if (!own && JoinGate != null) refused = JoinGate();
             response.Approved = refused == null;
             if (refused != null)
             {
+                Debug.Log("[DuskSession] 거절: 손님 " + request.ClientNetworkId + " · " + refused);
                 response.CreatePlayerObject = false;
                 response.Reason = refused;
                 return;
             }
             seats[request.ClientNetworkId] = seat;
+            Debug.Log("[DuskSession] 들어옴: 손님 " + request.ClientNetworkId + " → " + (seat + 1) + "번 자리");
             response.CreatePlayerObject = true;
             if (SpawnOverride != null && SpawnOverride(seat, out var position, out var rotation))
             {
@@ -197,11 +214,29 @@ namespace BlurryMemory
 
         void Connected(ulong id)
         {
+            Debug.Log("[DuskSession] 연결 완료 알림: " + id + (id == manager.LocalClientId ? " (나)" : ""));
             if (id == manager.LocalClientId) EnterWorld();
+        }
+
+        float connectStarted;
+        /// <summary>참가자: 방장에게 닿은 뒤 방 정보를 다 받기까지 기다리는 시간(초). 넘으면 멈춘 것으로 보고 첫 화면으로 돌아간다.</summary>
+        public const float ConnectTimeout = 30f;
+
+        void Update()
+        {
+            // 접속이 끝나지 않고 멈춰 있으면 까닭을 알리고 돌아간다(예전에는 "방에 접속하는 중…"에서 끝없이 기다렸다)
+            if (!connecting || inWorld || waiting.Length > 0 || manager == null || manager.IsServer || !manager.IsListening) return;
+            if (manager.IsConnectedClient) { Debug.Log("[DuskSession] 연결은 끝났는데 알림이 없었다: 들어간다"); EnterWorld(); return; }
+            if (Time.realtimeSinceStartup - connectStarted < ConnectTimeout) return;
+            Debug.LogWarning("[DuskSession] " + ConnectTimeout + "초 동안 방 정보를 받지 못했다. approved=" + manager.IsApproved + " connected=" + manager.IsConnectedClient);
+            leaving = true;
+            manager.Shutdown();
+            BackToMenu("방장에게는 닿았지만 방 정보를 받지 못했습니다. 방장과 같은 날짜의 빌드인지 확인하고 다시 시도하세요.");
         }
 
         public void EnterWorld()
         {
+            if (!inWorld) Debug.Log("[DuskSession] 방에 들어왔다");
             connecting = false;
             inWorld = true;
             preview.gameObject.SetActive(false);
@@ -210,12 +245,19 @@ namespace BlurryMemory
         void Disconnected(ulong id)
         {
             seats.Remove(id);
+            Debug.Log("[DuskSession] 끊김 알림: " + id + " · " + manager.DisconnectReason);
             if (leaving) { if (id == manager.LocalClientId) leaving = false; return; }
             if (!manager.IsServer || id == manager.LocalClientId)
                 BackToMenu(string.IsNullOrEmpty(manager.DisconnectReason) ? (connecting ? "방에 들어가지 못했습니다. 참가 코드(또는 주소)와 방 이름, 방이 열려 있는지 확인하세요." : "방 연결이 종료되었습니다.") : manager.DisconnectReason);
         }
 
-        void TransportFailed() => BackToMenu("방에 연결할 수 없습니다. 주소를 확인하고, 방장이 먼저 방을 만들었는지 보세요.");
+        void TransportFailed()
+        {
+            Debug.LogWarning("[DuskSession] 수송 실패");
+            TransportFailedMenu();
+        }
+
+        void TransportFailedMenu() => BackToMenu("방에 연결할 수 없습니다. 주소를 확인하고, 방장이 먼저 방을 만들었는지 보세요.");
 
         void BackToMenu(string text)
         {
@@ -349,6 +391,7 @@ namespace BlurryMemory
             GUI.enabled = !connecting;
             if (shown == 0) GUI.Label(new Rect(jx + 22, y + 188, pw - 40, 40), "방장이 알려 준 여섯 글자 참가 코드를 위에 적으세요. (같은 공유기라면 주소를 적어도 됩니다.)", caption);
             GUI.enabled = true;
+            GUI.Label(new Rect(x + 22, y + ph + 4, 300, 18), "빌드 " + Build + "  ·  " + Application.platform, caption);
             if (connecting || message.Length > 0)
             {
                 Panel(new Rect(jx + 14, y + ph - 42, pw - 28, 34), new Color(.42f,.25f,.09f,.88f));
@@ -391,7 +434,7 @@ namespace BlurryMemory
             GUI.Label(new Rect(x + 18, y + 46, pw - 36, HostNote.Length > 0 && JoinCode.Length == 0 ? 0 : 20), where, caption);
             if (HostNote.Length > 0 && JoinCode.Length == 0) GUI.Label(new Rect(x + 18, y + 110, pw - 36, 20), "참가 코드를 못 받아 주소 방으로 열었습니다", caption);
             if (GUI.Button(new Rect(x + 18, y + 72, pw - 36, 32), "방 나가기", button)) Leave();
-            GUI.Label(new Rect(x + 18, y + 110, pw - 36, 20), "화면을 누르면 다시 걷습니다 (Esc: 이 창)", caption);
+            GUI.Label(new Rect(x + 18, y + 110, pw - 36, 20), "화면을 누르면 다시 걷습니다 (Esc: 이 창)   빌드 " + Build, caption);
             for (int i = 0; i < Keys.Length; i++) GUI.Label(new Rect(x + 18, y + 134 + i * 19f, pw - 36, 19), Keys[i], caption);
         }
     }
